@@ -54,6 +54,7 @@ TOWER_XY = (TOWER_R * math.cos(math.radians(TOWER_YAW_DEG)),
 # ---------------------------------------------------------------------------
 # 서보 설정
 #   speed      : 무부하 속도 (rad/s), 5V 기준 대략값
+#                (MG996R 0.19s/60도 = 5.5, DS3225 0.15s/60도 = 7.0)
 #   torque     : 최대 토크 (N*m), 5V 기준 대략값 (kg*cm x 0.098)
 #   travel_deg : 500~2500us 동안 회전하는 각도 (180도 버전)
 #   direction  : 펄스가 커질 때 관절 각도가 +이면 1, 반대면 -1
@@ -80,15 +81,15 @@ def _center(lo, hi):
 
 
 SERVOS = {
-    "base_yaw":    dict(model="DS3218", speed=6.5, torque=1.86, deadband_us=3,
+    "base_yaw":    dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, center_us=1500, limit_deg=(-90, 90)),
     "shoulder":    dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
                         travel_deg=180, direction=1, center_us=_center(-90, 90), limit_deg=(-90, 90)),
     "elbow":       dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
                         travel_deg=180, direction=1, center_us=_center(-60, 120), limit_deg=(-60, 120)),
-    "wrist_pitch": dict(model="DS3218", speed=6.5, torque=1.86, deadband_us=3,
+    "wrist_pitch": dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, center_us=_center(-90, 25), limit_deg=(-90, 25)),
-    "wrist_roll":  dict(model="DS3218", speed=6.5, torque=1.86, deadband_us=3,
+    "wrist_roll":  dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, center_us=1500, limit_deg=(-90, 90)),
     # 그리퍼는 각도 대신 "열림(open_us) ~ 닫힘(close_us)" 두 값으로 다룸
     "gripper":     dict(model="MG996R", speed=6.2, torque=0.92, deadband_us=5,

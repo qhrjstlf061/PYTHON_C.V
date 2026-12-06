@@ -32,7 +32,8 @@ import os
 import sys
 import time
 
-import cv2
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")    # 웹캠 번호를 찾을 때 나오는 경고 줄이기
+import cv2  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -40,7 +41,7 @@ from common import config as C  # noqa: E402
 from common.teleop import Teleop  # noqa: E402
 from cv.hand_mapping import HandMapper  # noqa: E402
 from cv.hud import draw_hud  # noqa: E402
-from cv.sources import FakeHand, TrackedCamera  # noqa: E402
+from cv.sources import CameraError, FakeHand, TrackedCamera  # noqa: E402
 from sim.sim_arm import SimArm, DT_CTRL  # noqa: E402
 
 WIN = "camera"
@@ -49,17 +50,33 @@ WIN = "camera"
 def make_source(args):
     if args.source == "fake":
         return FakeHand(args.layers)
-    src = TrackedCamera(camera=args.camera, video=args.video, mirror=not args.no_mirror)
-    src.start()
+    if args.video:
+        cams = [None]
+    elif args.camera is not None:
+        cams = [args.camera]
+    else:                                   # 번호를 안 정했으면 0번부터 차례로 찾아봄
+        cams = list(dict.fromkeys([C.CV_CAMERA_INDEX, 0, 1, 2]))
     print("웹캠과 손 인식 모델을 준비하는 중...")
-    src.ready.wait()
-    if src.error is not None:
+    for cam in cams:
+        src = TrackedCamera(camera=cam or 0, video=args.video, mirror=not args.no_mirror)
+        src.start()
+        src.ready.wait()
+        if src.error is None:
+            if not args.video:
+                print(f"{cam}번 웹캠을 씁니다.")
+            return src
+        if not isinstance(src.error, CameraError):
+            break                           # 웹캠 문제가 아니면 다른 번호를 찾아봐도 소용없음
+        if len(cams) > 1:
+            print(f"  {src.error}")
+    if isinstance(src.error, CameraError) and len(cams) > 1:
+        print(f"오류: 웹캠을 찾지 못했습니다 ({', '.join(map(str, cams))}번을 시도함)")
+    else:
         print(f"오류: {src.error}")
-        if not args.video:
-            print("  - 다른 프로그램(줌, 카메라 앱 등)이 웹캠을 쓰고 있지 않은지 확인하세요.")
-            print("  - 웹캠이 여러 개면 --camera 1 처럼 번호를 바꿔 보세요.")
-        sys.exit(1)
-    return src
+    if isinstance(src.error, CameraError) and not args.video:
+        print("  - 다른 프로그램(줌, 카메라 앱 등)이 웹캠을 쓰고 있으면 끄고 다시 실행하세요.")
+        print("  - 윈도우 설정 > 개인 정보 > 카메라에서 데스크톱 앱의 카메라 사용이 켜져 있는지 확인하세요.")
+    sys.exit(1)
 
 
 def run(args):
@@ -157,7 +174,7 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
 
 def main():
     ap = argparse.ArgumentParser(description="웹캠 손 인식으로 시뮬레이션 로봇팔 조종")
-    ap.add_argument("--camera", type=int, default=C.CV_CAMERA_INDEX, help="웹캠 번호 (기본 0)")
+    ap.add_argument("--camera", type=int, default=None, help="웹캠 번호 (안 정하면 0번부터 찾아봄)")
     ap.add_argument("--video", help="웹캠 대신 영상 파일로")
     ap.add_argument("--source", choices=["camera", "fake"], default="camera",
                     help="fake = 웹캠 없이 가짜 손으로 시험")

@@ -6,6 +6,15 @@
 현재 단계: **2단계 시뮬레이션 (웹캠 손 조종)**  
 1단계 키보드 조종 -> **2단계 웹캠 손으로 시뮬레이션 조종** -> 3단계 실제 로봇
 
+## 바로 실행 (윈도우)
+
+**`run_cv.bat`을 더블클릭**하면 웹캠 손 조종이 시작됩니다.
+처음 한 번은 가상환경(`.venv`)을 만들고 패키지를 설치하느라 몇 분 걸리고, 그다음부터는 바로 켜집니다.
+
+- 파이썬이 없으면 https://www.python.org/downloads/ 에서 설치하세요. 설치 화면에서 **Add python.exe to PATH**를 체크해야 합니다.
+- "Windows의 PC 보호" 창이 뜨면 **추가 정보 -> 실행**을 누르세요.
+- 다른 프로그램도 같은 방식으로 실행할 수 있습니다: `python launcher.py sim/run_keyboard.py`
+
 ## 설치 (VS Code)
 
 Python 3.10 이상이면 됩니다.
@@ -113,6 +122,8 @@ robot_arm/
 │  ├─ filters.py        One Euro 떨림 필터
 │  ├─ sources.py        웹캠/영상 읽기 스레드, 가짜 손
 │  └─ hud.py            카메라 창 표시
+├─ run_cv.bat           더블클릭 실행 (윈도우): 처음 한 번 설치 -> 웹캠 손 조종
+├─ launcher.py          run_cv.bat이 부르는 실행기 (가상환경 만들기, 패키지 설치, 실행)
 ├─ firmware/
 │  └─ servo_center/     서보 초기화(1500us) + 하나씩 움직여 보는 테스트 스케치
 └─ sim/                 시뮬레이션

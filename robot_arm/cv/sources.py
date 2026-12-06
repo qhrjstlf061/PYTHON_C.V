@@ -22,6 +22,10 @@ from cv.hand_mapping import hand_for
 from cv.hand_tracker import HandObs, HandTracker
 
 
+class CameraError(RuntimeError):
+    """웹캠을 열 수 없거나 화면이 안 들어옴 (다른 번호의 웹캠을 시도해 볼 만한 오류)."""
+
+
 class TrackedCamera(threading.Thread):
     def __init__(self, camera=0, video=None, size=C.CV_FRAME_SIZE, mirror=C.CV_MIRROR):
         super().__init__(daemon=True)
@@ -51,14 +55,29 @@ class TrackedCamera(threading.Thread):
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)                        # 오래된 프레임이 쌓이지 않게
         return cap
 
+    def _first_frame(self, cap, timeout=3.0):
+        """웹캠이 열려도 화면이 안 들어오는 경우가 있어서 (다른 프로그램이 사용 중 등) 확인."""
+        t_end = time.perf_counter() + timeout
+        while time.perf_counter() < t_end:
+            ok, _ = cap.read()
+            if ok:
+                return True
+            time.sleep(0.05)
+        return False
+
     def run(self):
+        cap = None
         try:
             cap = self._open()
+            what = f"영상 파일 {self.video}" if self.video else f"{self.camera}번 웹캠"
             if not cap.isOpened():
-                what = f"영상 파일 {self.video}" if self.video else f"{self.camera}번 웹캠"
-                raise RuntimeError(f"{what}을(를) 열 수 없습니다.")
+                raise CameraError(f"{what}을(를) 열 수 없습니다.")
+            if not self.video and not self._first_frame(cap):
+                raise CameraError(f"{what}에서 화면이 들어오지 않습니다.")
             tracker = HandTracker()
         except BaseException as e:  # noqa: BLE001
+            if cap is not None:
+                cap.release()
             self.error = e
             self.ready.set()
             return

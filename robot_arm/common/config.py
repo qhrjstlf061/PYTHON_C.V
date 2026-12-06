@@ -63,39 +63,48 @@ TOWER_XY = (TOWER_R * math.cos(math.radians(TOWER_YAW_DEG)),
 # ---------------------------------------------------------------------------
 JOINT_NAMES = ("base_yaw", "shoulder", "elbow", "wrist_pitch", "wrist_roll", "gripper")
 
-# 관절 범위 (limit_deg)와 center_us 관계
-#   180도 서보는 500~2500us 동안 180도 돕니다 (1us = 0.09deg).
-#   서보 혼을 어느 각도로 끼우느냐에 따라 "관절 몇 도가 서보 중앙(1500us)인지"가 정해집니다.
-#   center_us = 관절 0도(팔이 똑바로 선 자세)일 때의 펄스
-#   예) 팔꿈치 범위 -15~165도 -> 범위 가운데 75도가 1500us -> 0도는 1500 - 75/0.09 = 667us
+# 서보 혼 조립 규칙 (firmware/servo_center 로 모든 서보를 1500us에 맞춘 뒤 혼을 끼움)
+#   1500us(서보 가운데)일 때 관절이 "가동 범위의 가운데" 자세가 되도록 혼을 끼웁니다.
+#   이렇게 하면 서보가 어느 방향으로 돌든 양쪽으로 90도씩 쓸 수 있어서,
+#   조립할 때 서보 회전 방향을 몰라도 됩니다. 방향은 조립 후 direction 으로 맞춥니다.
+#     베이스   : 팔이 정면(+x)을 봄
+#     어깨     : 위팔이 수직
+#     팔꿈치   : 아래팔이 위팔 연장선에서 앞으로 30도 굽음        (범위 -60 ~ 120도의 가운데)
+#     손목 상하: 그리퍼가 아래팔 연장선에서 뒤(바깥)로 30도 젖혀짐 (범위 -90 ~ 25도의 가운데)
+#     손목 회전: 손가락이 좌우로 벌어짐 (그리퍼를 수평으로 했을 때 블록 옆면을 잡는 방향)
+#     그리퍼   : 반쯤 벌어짐
+#   180도 서보는 500~2500us 동안 180도 (1us = 0.09deg).
+#   center_us = 관절 0도(팔을 똑바로 세운 자세)일 때의 펄스 = 1500 - direction * (범위 가운데) / 0.09 + trim_us
+#   trim_us  : 혼 톱니 한 칸(약 14도) 때문에 생기는 어긋남을 캘리브레이션으로 보정하는 값
 #
 # 실제 측정 (전원 끄고 손으로 접어 본 값):
-#   어깨 180도, 팔꿈치 180도, 손목은 뒤로 20~30도 / 앞으로 90도 (서보 몸체가 브라켓에 걸림)
-# 지금 손목 방향 그대로는 그리퍼를 수평으로 낮출 수 없어서 블록을 쌓을 수 없음.
+#   어깨 180도, 팔꿈치 180도, 손목은 뒤로 10~30도 / 앞으로 90도 (서보 몸체가 브라켓에 걸림)
 # 손목 부분을 아래팔 축 기준으로 180도 뒤집어 달면 뒤로 90도 / 앞으로 20~30도가 되어 5층 가능:
-#   어깨   -90 ~ 90도   (기본 조립 그대로, 실제 사용 약 10~80도)
-#   팔꿈치 -60 ~ 120도  (앞으로 110도까지 필요 -> 서보 혼을 30도 앞으로 옮겨 끼움)
+#   어깨   -90 ~ 90도   (실제 사용 약 10~80도)
+#   팔꿈치 -60 ~ 120도  (앞으로 110도까지 필요)
 #   손목   -90 ~ 25도   (뒤집어 단 뒤, 실제 사용 약 -80 ~ 15도)
-def _center(lo, hi):
-    return round(1500 - ((lo + hi) / 2) / 0.09)
-
-
 SERVOS = {
     "base_yaw":    dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
-                        travel_deg=180, direction=1, center_us=1500, limit_deg=(-90, 90)),
+                        travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     "shoulder":    dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
-                        travel_deg=180, direction=1, center_us=_center(-90, 90), limit_deg=(-90, 90)),
+                        travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     "elbow":       dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
-                        travel_deg=180, direction=1, center_us=_center(-60, 120), limit_deg=(-60, 120)),
+                        travel_deg=180, direction=1, trim_us=0, limit_deg=(-60, 120)),
     "wrist_pitch": dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
-                        travel_deg=180, direction=1, center_us=_center(-90, 25), limit_deg=(-90, 25)),
+                        travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 25)),
     "wrist_roll":  dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
-                        travel_deg=180, direction=1, center_us=1500, limit_deg=(-90, 90)),
+                        travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     # 그리퍼는 각도 대신 "열림(open_us) ~ 닫힘(close_us)" 두 값으로 다룸
     "gripper":     dict(model="MG996R", speed=6.2, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, center_us=1500,
                         open_us=1100, close_us=1900),
 }
+
+for _s in SERVOS.values():
+    if "limit_deg" in _s:
+        _mid = sum(_s["limit_deg"]) / 2
+        _us_per_deg = 2000 / _s["travel_deg"]
+        _s["center_us"] = round(1500 - _s["direction"] * _mid * _us_per_deg + _s["trim_us"])
 
 US_MIN, US_MAX = 500, 2500
 

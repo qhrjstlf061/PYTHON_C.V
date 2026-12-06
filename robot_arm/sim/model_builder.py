@@ -1,0 +1,182 @@
+"""config.py 치수로 MuJoCo 모델(MJCF XML)을 만듭니다.
+
+로봇 형상은 측정한 링크 길이를 기준으로 상자와 원기둥으로 단순화했습니다.
+서보 몸체 위치, 그리퍼 몸체 두께 같은 세부 형상은 사진을 보고 추정한 값입니다.
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from common import config as C  # noqa: E402
+
+
+def _yaw_quat(yaw):
+    return f"{math.cos(yaw / 2):.6f} 0 0 {math.sin(yaw / 2):.6f}"
+
+
+def tray_positions():
+    return [(C.TRAY_R * math.cos(math.radians(a)), C.TRAY_R * math.sin(math.radians(a)))
+            for a in C.TRAY_YAWS_DEG]
+
+
+def block_start(i):
+    x, y = tray_positions()[i]
+    return (x, y, C.PAD_HEIGHT + C.BLOCK / 2), math.atan2(y, x)
+
+
+def build_xml():
+    lim = {n: [math.radians(v) for v in C.SERVOS[n]["limit_deg"]] for n in C.JOINT_NAMES[:5]}
+    hb = C.BLOCK / 2
+    hand_grip = C.L3 - C.WRIST_TO_ROLL        # hand 좌표계에서 잡는 지점
+    hand_tip = C.WRIST_TO_TIP - C.WRIST_TO_ROLL
+    finger_open = hb + 0.012                  # 완전히 열었을 때 손가락 안쪽 면 (중심에서)
+    finger_t = 0.004                          # 손가락 두께 (반)
+    close_max = finger_open - 0.004           # 손가락끼리 닿지 않을 만큼만 닫힘
+    palm_gap = 0.010                          # 블록 뒷면과 그리퍼 몸체 사이 여유
+    finger_start = hand_grip - hb - palm_gap  # 손가락은 그리퍼 몸체 앞면부터 그리퍼 끝까지
+    finger_hz = (hand_tip - finger_start) / 2
+    finger_cz = (hand_tip + finger_start) / 2 - hand_grip
+
+    plate_cx = (C.PLATE_LEN / 2) - C.PLATE_BACK
+
+    blocks = []
+    colors = ["0.95 0.35 0.3 1", "0.3 0.7 0.95 1", "0.35 0.85 0.45 1", "0.95 0.8 0.3 1"]
+    for i in range(C.N_BLOCKS):
+        (x, y, z), yaw = block_start(i)
+        blocks.append(f"""
+    <body name="block{i}" pos="{x} {y} {z}" quat="{_yaw_quat(yaw)}">
+      <freejoint name="block{i}"/>
+      <geom class="block" size="{hb} {hb} {hb}" rgba="{colors[i % 4]}"/>
+    </body>""")
+
+    tx, ty = C.TOWER_XY
+    tyaw = math.atan2(ty, tx)
+    pads = ""
+    if C.PAD_HEIGHT > 0:
+        ph = C.PAD_HEIGHT / 2
+        # 트레이 받침대: 블록 호를 덮는 상자 여러 개
+        tray = tray_positions()
+        pads = f"""
+""" + "".join(
+            f'\n    <geom name="tray_pad{i}" type="box" pos="{x} {y} {ph}" size="0.035 0.035 {ph}" '
+            f'quat="{_yaw_quat(math.atan2(y, x))}" rgba="0.6 0.5 0.4 1"/>' for i, (x, y) in enumerate(tray)) + f"""
+    <geom name="tower_pad" type="box" pos="{tx} {ty} {ph}" size="0.04 0.04 {ph}" quat="{_yaw_quat(tyaw)}" rgba="0.6 0.5 0.4 1"/>"""
+
+    def servo(name, pos, size, mass):
+        return (f'<geom name="{name}" type="box" pos="{pos}" size="{size}" mass="{mass}" '
+                f'rgba="0.1 0.1 0.12 1"/>')
+
+    xml = f"""
+<mujoco model="robocon_6dof">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6"/>
+  </visual>
+
+  <default>
+    <joint armature="0.005" damping="0.02"/>
+    <geom friction="0.8 0.01 0.001" solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    <default class="link">
+      <geom type="box" rgba="0.15 0.15 0.18 1"/>
+    </default>
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="2"/>
+    </default>
+    <default class="finger">
+      <geom type="box" friction="1.5 0.02 0.002" condim="6" rgba="0.25 0.25 0.28 1"/>
+    </default>
+    <default class="block">
+      <geom type="box" mass="{C.BLOCK_MASS}" friction="0.7 0.01 0.001" condim="4"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.82 0.82 0.8" rgb2="0.75 0.75 0.73"
+             width="300" height="300"/>
+    <material name="table" texture="grid" texrepeat="10 10"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.2 0.3 0.8" dir="-0.2 -0.3 -1" diffuse="0.6 0.6 0.6"/>
+    <geom name="table" type="plane" size="0.6 0.6 0.01" material="table"/>
+    <geom name="plate" type="box" pos="{plate_cx} 0 {C.PLATE_THICK / 2}"
+          size="{C.PLATE_LEN / 2} {C.PLATE_WIDTH / 2} {C.PLATE_THICK / 2}" rgba="0.12 0.12 0.14 1"/>
+    <geom name="pedestal" class="visual" type="box" pos="0 0 {(C.H0 - 0.02) / 2}"
+          size="0.032 0.028 {(C.H0 - 0.02) / 2}" rgba="0.15 0.15 0.18 1"/>
+    <geom name="tower_mark" class="visual" type="box" pos="{tx} {ty} {C.PAD_HEIGHT + 0.0006}"
+          size="{hb + 0.002} {hb + 0.002} 0.0005" quat="{_yaw_quat(tyaw)}" rgba="0.9 0.2 0.2 0.5"/>
+    {pads}
+
+    <body name="base" pos="0 0 0">
+      <joint name="base_yaw" axis="0 0 1" range="{lim['base_yaw'][0]} {lim['base_yaw'][1]}"/>
+      <geom class="visual" type="box" pos="0 0 {C.H0 - 0.01}" size="0.025 0.035 0.012"
+            rgba="0.15 0.15 0.18 1" mass="0.03"/>
+      {servo("shoulder_servo", f"0 0.025 {C.H0}", "0.02 0.01 0.02", 0.06)}
+
+      <body name="upper_arm" pos="{C.SHOULDER_OFFSET} 0 {C.H0}">
+        <joint name="shoulder" axis="0 1 0" range="{lim['shoulder'][0]} {lim['shoulder'][1]}"/>
+        <geom class="link" pos="0 0 {C.L1 / 2}" size="0.012 0.028 {C.L1 / 2 - 0.012}" mass="0.05"/>
+
+        <body name="forearm" pos="0 0 {C.L1}">
+          <joint name="elbow" axis="0 1 0" range="{lim['elbow'][0]} {lim['elbow'][1]}"/>
+          {servo("elbow_servo", "0 0 0.006", "0.02 0.02 0.01", 0.06)}
+          <geom class="link" pos="0 0 {C.L2 / 2}" size="0.012 0.026 {C.L2 / 2 - 0.004}" mass="0.03"/>
+
+          <body name="wrist" pos="0 0 {C.L2}">
+            <joint name="wrist_pitch" axis="0 1 0" range="{lim['wrist_pitch'][0]} {lim['wrist_pitch'][1]}"/>
+            {servo("wrist_servo", f"0 0 {C.WRIST_TO_ROLL / 2}", f"0.02 0.012 {C.WRIST_TO_ROLL / 2 - 0.004}", 0.08)}
+
+            <body name="hand" pos="0 0 {C.WRIST_TO_ROLL}">
+              <joint name="wrist_roll" axis="0 0 1" range="{lim['wrist_roll'][0]} {lim['wrist_roll'][1]}"/>
+              {servo("roll_servo", "0 0 0.012", "0.01 0.02 0.012", 0.055)}
+              <geom name="palm" class="link" pos="0 0 {finger_start - 0.013}"
+                    size="0.015 {finger_open + 2 * finger_t} 0.013" mass="0.04"/>
+              {servo("grip_servo", f"-0.025 0 {finger_start - 0.02}", "0.01 0.02 0.02", 0.055)}
+              <site name="grip_center" pos="0 0 {hand_grip}" size="0.004" rgba="1 0 0 1"/>
+
+              <body name="finger_l" pos="0 {finger_open + finger_t} {hand_grip}">
+                <joint name="finger_l" type="slide" axis="0 -1 0" range="0 {close_max}"/>
+                <geom class="finger" pos="0 0 {finger_cz}"
+                      size="0.012 {finger_t} {finger_hz}" mass="0.01"/>
+              </body>
+              <body name="finger_r" pos="0 {-(finger_open + finger_t)} {hand_grip}">
+                <joint name="finger_r" type="slide" axis="0 1 0" range="0 {close_max}"/>
+                <geom class="finger" pos="0 0 {finger_cz}"
+                      size="0.012 {finger_t} {finger_hz}" mass="0.01"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    {''.join(blocks)}
+  </worldbody>
+
+  <contact>
+    <exclude body1="base" body2="forearm"/>
+    <exclude body1="upper_arm" body2="wrist"/>
+    <exclude body1="forearm" body2="hand"/>
+  </contact>
+
+  <actuator>
+"""
+    gain = dict(kp=60, kv=1.5)
+    for name in C.JOINT_NAMES[:5]:
+        tq = C.SERVOS[name]["torque"]
+        lo, hi = lim[name]
+        xml += (f'    <position name="{name}" joint="{name}" kp="{gain["kp"]}" kv="{gain["kv"]}" '
+                f'ctrlrange="{lo} {hi}" forcerange="{-tq} {tq}"/>\n')
+    grip_force = 8.0
+    for f in ("finger_l", "finger_r"):
+        xml += (f'    <position name="{f}" joint="{f}" kp="400" kv="4" ctrlrange="0 {close_max}" '
+                f'forcerange="{-grip_force} {grip_force}"/>\n')
+    xml += "  </actuator>\n</mujoco>\n"
+    return xml, close_max
+
+
+if __name__ == "__main__":
+    print(build_xml()[0])

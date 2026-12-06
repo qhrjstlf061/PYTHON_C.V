@@ -7,7 +7,8 @@
      회전 방향과 어긋남을 확인합니다.
 
   명령 (한 줄씩 입력)
-    1~6     : 서보 선택 (1 베이스, 2 어깨, 3 팔꿈치, 4 손목 상하, 5 손목 회전, 6 그리퍼)
+    3 5 6 9 10 11 : 쉴드에 인쇄된 핀 번호로 서보 선택
+                    (3 베이스, 5 어깨, 6 팔꿈치, 9 손목 상하, 10 손목 회전, 11 그리퍼)
     + / -   : 선택한 서보 +10 / -10 us
     > / <   : 선택한 서보 +100 / -100 us
     1650    : 선택한 서보를 1650us로 (500~2500)
@@ -18,7 +19,8 @@
   서보는 한 번에 확 돌지 않고 초당 400us(약 36도) 속도로 천천히 움직입니다.
   (혼을 끼운 뒤 잘못된 값을 넣어도 팔이 세게 부딪히지 않게)
 
-  배선: 센서 쉴드 V5.0, 서보 신호 D3 D5 D6 D9 D10 D11
+  배선: 센서 쉴드 V5.0, 서보는 쉴드 숫자 3 5 6 9 10 11 칸에 꽂음
+        (주황/노랑 선이 S 쪽, 갈색 선이 G 쪽. 0, 1번은 USB 통신용이라 쓰면 안 됨)
   서보 전원은 반드시 쉴드의 외부 전원 단자(5~6V 어댑터)로. USB 전원으로는 서보 6개를 못 돌립니다.
 */
 #include <Servo.h>
@@ -51,8 +53,8 @@ void setTarget(uint8_t i, int us) {
 
 void printAll() {
   for (uint8_t i = 0; i < N; i++) {
-    Serial.print(i == sel ? "> " : "  ");
-    Serial.print(i + 1);
+    Serial.print(i == sel ? "> D" : "  D");
+    Serial.print(PINS[i]);
     Serial.print(' ');
     Serial.print(NAMES[i]);
     Serial.print(": ");
@@ -69,9 +71,7 @@ void handle(String s) {
   s.trim();
   if (s.length() == 0) return;
   char c = s.charAt(0);
-  if (s.length() == 1 && c >= '1' && c <= '6') {
-    sel = c - '1';
-  } else if (s == "+") {
+  if (s == "+") {
     setTarget(sel, target[sel] + 10);
   } else if (s == "-") {
     setTarget(sel, target[sel] - 10);
@@ -90,13 +90,21 @@ void handle(String s) {
     // 출력만
   } else if (isDigit(c)) {
     long v = s.toInt();
-    if (v < US_MIN || v > US_MAX) {
-      Serial.println("500~2500 사이 값을 넣으세요");
-      return;
+    if (v >= US_MIN && v <= US_MAX) {
+      setTarget(sel, (int)v);           // 500 이상: 펄스 값
+    } else {
+      int8_t found = -1;                // 500 미만: 쉴드 핀 번호로 선택
+      for (uint8_t i = 0; i < N; i++) {
+        if (PINS[i] == v) found = i;
+      }
+      if (found < 0) {
+        Serial.println("핀 번호 3 5 6 9 10 11 또는 펄스 500~2500 을 넣으세요");
+        return;
+      }
+      sel = found;
     }
-    setTarget(sel, (int)v);
   } else {
-    Serial.println("명령: 1~6, + - > <, 500~2500, c, x, p");
+    Serial.println("명령: 핀 번호(3 5 6 9 10 11), + - > <, 500~2500, c, x, p");
     return;
   }
   printAll();

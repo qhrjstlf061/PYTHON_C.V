@@ -12,7 +12,7 @@ from . import config as C
 from . import kinematics as K
 from . import servo_map as S
 
-HOME_TARGET = (0.20, 0.0, 0.14)
+HOME_TARGET = (0.26, 0.0, 0.12)   # 대기 자세 (작업 범위 안쪽)
 
 
 class Teleop:

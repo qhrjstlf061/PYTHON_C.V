@@ -10,12 +10,16 @@
   python auto_stack.py            # 3D 화면으로 보기
   python auto_stack.py --headless # 화면 없이 결과만 출력
   python auto_stack.py --layers 6
+  python auto_stack.py --wrist original           # 손목을 지금 조립 그대로 둔 경우
+  python auto_stack.py --wrist flipped --gripper down   # 손목만 뒤집고 그리퍼는 그대로 둔 경우
 """
 import argparse
 import math
 import os
 import sys
 import time
+
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -43,7 +47,8 @@ def plan(layers):
     acts = []
     for i in range(layers):
         (bx, by, bz), _ = model_builder.block_start(i)
-        place_z = C.PAD_HEIGHT + C.BLOCK / 2 + i * C.BLOCK + 0.002
+        bz += C.GRIP_ABOVE_CENTER                    # 블록 중심보다 조금 위를 잡음
+        place_z = C.PAD_HEIGHT + C.BLOCK / 2 + i * C.BLOCK + 0.002 + C.GRIP_ABOVE_CENTER
         # 손가락(위아래 1.2cm)이 블록 윗면을 완전히 벗어나는 높이
         top = min(max(bz + APPROACH, place_z + C.BLOCK / 2 + 0.03),
                   max_z(bx, by), max_z(tx, ty))
@@ -60,6 +65,7 @@ def plan(layers):
             ("move", (bx, by, bz)),
             ("grip", 1.0), ("wait", 0.4),
             ("move", (bx, by, top)),
+            ("check", i),
             ("move", (tx, ty, top)),
             ("move", (tx, ty, place_z)),
             ("wait", 0.4),
@@ -97,15 +103,22 @@ def plan(layers):
     return acts
 
 
+PART_NAMES = {"grip_servo": "그리퍼 서보", "palm": "그리퍼 몸체", "finger_l": "왼쪽 손가락",
+              "finger_r": "오른쪽 손가락", "roll_servo": "손목 회전 서보", "wrist_servo": "손목 서보"}
+
+
 def run(layers, arm=None, viewer=None, realtime=True, log=print):
     arm = arm or SimArm()
     tele = Teleop()
     arm.reset(tele.solve())
     arm.reset_blocks()
+    hits = {}          # 테이블/바닥판에 닿은 부품 -> 닿아 있던 시간(틱)
 
     def tick():
         arm.send_us(tele.solve())
         arm.step()
+        for part in arm.floor_hits():
+            hits[part] = hits.get(part, 0) + 1
         if viewer is not None:
             if not viewer.is_running():
                 raise SystemExit
@@ -142,17 +155,39 @@ def run(layers, arm=None, viewer=None, realtime=True, log=print):
             tele.home()
             for _ in range(40):
                 tick()
+        elif kind == "check":
+            # 들어 올린 뒤 블록이 그리퍼에 잡혀 있는지
+            d = np.linalg.norm(arm.block_positions()[val] - arm.grip_point())
+            if d > 0.025:
+                log(f"  ! 블록 {val + 1}: 집지 못함 (그리퍼와 {d * 100:.0f}cm 떨어져 있음)")
 
+    for part, n in sorted(hits.items(), key=lambda kv: -kv[1]):
+        log(f"  ! 테이블/바닥판에 닿음: {PART_NAMES.get(part, part)} ({n * DT_CTRL:.1f}초 동안)")
     h = arm.tower_height()
     log(f"목표 {layers}층 -> 결과 {h}층")
     return h
+
+
+def apply_assembly(wrist=None, gripper=None):
+    """--wrist / --gripper 옵션을 config에 반영 (SimArm을 만들기 전에 호출)."""
+    flipped = C.WRIST_FLIPPED if wrist is None else wrist == "flipped"
+    up = C.GRIPPER_SERVO_UP if gripper is None else gripper == "up"
+    C.set_wrist(flipped, up)
+    back, fwd = -C.WRIST_RANGE[flipped][0], C.WRIST_RANGE[flipped][1]
+    return (f"손목 {'뒤집어 단 뒤' if flipped else '지금 조립 그대로'} (뒤로 {back}도 / 앞으로 {fwd}도), "
+            f"그리퍼 서보 {'위' if up else '아래'}")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--layers", type=int, default=5)
     ap.add_argument("--headless", action="store_true")
+    ap.add_argument("--wrist", choices=["flipped", "original"],
+                    help="손목 조립: flipped = 뒤집어 단 뒤, original = 지금 그대로 (기본: config.py)")
+    ap.add_argument("--gripper", choices=["up", "down"],
+                    help="그리퍼 서보 몸통 위치: up = 위, down = 아래 (기본: config.py)")
     args = ap.parse_args()
+    print(apply_assembly(args.wrist, args.gripper))
     if args.headless:
         run(args.layers)
         return

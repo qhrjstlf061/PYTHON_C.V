@@ -71,6 +71,10 @@ class SimArm:
         self.jnt_qpos = {n: self.model.jnt_qposadr[self.model.joint(n).id] for n in C.JOINT_NAMES[:5]}
         self.grip_site = self.model.site("grip_center").id
         self.block_ids = [self.model.body(f"block{i}").id for i in range(C.N_BLOCKS)]
+        arm_bodies = {self.model.body(n).id for n in
+                      ("base", "upper_arm", "forearm", "wrist", "hand", "finger_l", "finger_r")}
+        self.arm_geoms = {g for g in range(self.model.ngeom) if self.model.geom_bodyid[g] in arm_bodies}
+        self.floor_geoms = {self.model.geom("table").id, self.model.geom("plate").id}
 
         if start_us is None:
             start_us = [C.SERVOS[n]["center_us"] for n in C.JOINT_NAMES[:5]] + [S.grip_to_us(0.0)]
@@ -120,6 +124,15 @@ class SimArm:
         return shaped
 
     # ----- 상태 읽기 -----
+    def floor_hits(self):
+        """지금 테이블이나 바닥판에 닿아 있는 로봇 부품 이름 목록."""
+        hits = set()
+        for c in self.data.contact[:self.data.ncon]:
+            for a, b in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
+                if a in self.arm_geoms and b in self.floor_geoms:
+                    hits.add(self.model.geom(a).name or self.model.body(self.model.geom_bodyid[a]).name)
+        return hits
+
     def joint_angles(self):
         return [float(self.data.qpos[self.jnt_qpos[n]]) for n in C.JOINT_NAMES[:5]]
 

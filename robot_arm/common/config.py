@@ -64,6 +64,17 @@ TOWER_XY = (TOWER_R * math.cos(math.radians(TOWER_YAW_DEG)),
 # ---------------------------------------------------------------------------
 JOINT_NAMES = ("base_yaw", "shoulder", "elbow", "wrist_pitch", "wrist_roll", "gripper")
 
+# 손목 조립 방향 (시뮬레이션에서는 auto_stack.py --wrist / --gripper 로 바꿔 볼 수 있음)
+#   WRIST_FLIPPED    : 손목을 아래팔 축 기준으로 180도 뒤집어 달았는지
+#                      False = 지금 조립 그대로: 뒤로 25도 / 앞으로 90도 (그리퍼를 수평으로 못 낮춤)
+#                      True  = 뒤집어 단 뒤    : 뒤로 90도 / 앞으로 25도
+#   GRIPPER_SERVO_UP : 그리퍼를 수평으로 했을 때 그리퍼 서보 몸통이 손가락 판 위쪽에 있는지
+#                      지금 조립은 위쪽(True). 손목만 뒤집으면 그리퍼도 같이 뒤집혀 아래쪽(False)이 됨
+#                      -> 그리퍼를 손목 회전 서보의 혼 판에서 180도 돌려 다시 달면 다시 위쪽(True)
+WRIST_FLIPPED = True
+GRIPPER_SERVO_UP = True
+WRIST_RANGE = {False: (-25, 90), True: (-90, 25)}
+
 # 서보 혼 조립 규칙 (firmware/servo_center 로 모든 서보를 1500us에 맞춘 뒤 혼을 끼움)
 #   1500us(서보 가운데)일 때 관절이 "가동 범위의 가운데" 자세가 되도록 혼을 끼웁니다.
 #   이렇게 하면 서보가 어느 방향으로 돌든 양쪽으로 90도씩 쓸 수 있어서,
@@ -92,7 +103,7 @@ SERVOS = {
     "elbow":       dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-60, 120)),
     "wrist_pitch": dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
-                        travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 25)),
+                        travel_deg=180, direction=1, trim_us=0, limit_deg=WRIST_RANGE[WRIST_FLIPPED]),
     "wrist_roll":  dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     # 그리퍼는 각도 대신 "열림(open_us) ~ 닫힘(close_us)" 두 값으로 다룸
@@ -101,11 +112,24 @@ SERVOS = {
                         open_us=1100, close_us=1900),
 }
 
-for _s in SERVOS.values():
-    if "limit_deg" in _s:
-        _mid = sum(_s["limit_deg"]) / 2
-        _us_per_deg = 2000 / _s["travel_deg"]
-        _s["center_us"] = round(1500 - _s["direction"] * _mid * _us_per_deg + _s["trim_us"])
+
+def _update_centers():
+    for s in SERVOS.values():
+        if "limit_deg" in s:
+            mid = sum(s["limit_deg"]) / 2
+            us_per_deg = 2000 / s["travel_deg"]
+            s["center_us"] = round(1500 - s["direction"] * mid * us_per_deg + s["trim_us"])
+
+
+def set_wrist(flipped, gripper_servo_up):
+    """손목 조립 방향을 바꿈 (시뮬레이션 비교용). SimArm을 만들기 전에 호출해야 함."""
+    global WRIST_FLIPPED, GRIPPER_SERVO_UP
+    WRIST_FLIPPED, GRIPPER_SERVO_UP = flipped, gripper_servo_up
+    SERVOS["wrist_pitch"]["limit_deg"] = WRIST_RANGE[flipped]
+    _update_centers()
+
+
+_update_centers()
 
 US_MIN, US_MAX = 500, 2500
 
@@ -124,7 +148,11 @@ SIM_BACKLASH_DEG = 0.5          # 기어 유격
 # ---------------------------------------------------------------------------
 # 조종 안전 제한
 # ---------------------------------------------------------------------------
-MIN_GRIP_Z = PAD_HEIGHT + 0.015  # 잡는 지점이 이보다 아래로 못 내려감 (바닥 보호)
+# 블록을 중심보다 조금 위에서 잡음: 바닥에 놓인 블록을 집을 때 손목 서보가 테이블에 닿지 않게
+# (그리퍼가 수평이면 손목 서보가 잡는 지점과 같은 높이에 있고, 위아래로 약 2cm 두께라서)
+GRIP_ABOVE_CENTER = 0.004
+# 잡는 지점이 이보다 아래로 못 내려감 (바닥 보호). 바닥 블록을 집을 때는 끝까지 내리면 알맞은 높이가 됨
+MIN_GRIP_Z = PAD_HEIGHT + BLOCK / 2 + GRIP_ABOVE_CENTER
 MAX_RADIUS = L1 + L2 + L3        # 이론상 최대 거리
 
 

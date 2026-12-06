@@ -40,6 +40,9 @@ def build_xml():
     finger_cz = (hand_tip + finger_start) / 2 - hand_grip
 
     plate_cx = (C.PLATE_LEN / 2) - C.PLATE_BACK
+    # 그리퍼 서보 몸통: 손가락 판에서 1.2~5cm 떨어져 서 있음 (사진 추정)
+    # hand 좌표계 -x 가 "그리퍼를 수평으로 했을 때 위쪽"
+    grip_servo_x = -0.031 if C.GRIPPER_SERVO_UP else 0.031
 
     blocks = []
     colors = ["0.95 0.35 0.3 1", "0.3 0.7 0.95 1", "0.35 0.85 0.45 1", "0.95 0.8 0.3 1"]
@@ -135,7 +138,7 @@ def build_xml():
               {servo("roll_servo", "0 0 0.012", "0.01 0.02 0.012", 0.055)}
               <geom name="palm" class="link" pos="0 0 {finger_start - 0.013}"
                     size="0.015 {finger_open + 2 * finger_t} 0.013" mass="0.04"/>
-              {servo("grip_servo", f"-0.025 0 {finger_start - 0.02}", "0.01 0.02 0.02", 0.055)}
+              {servo("grip_servo", f"{grip_servo_x} 0 {finger_start - 0.02}", "0.019 0.01 0.02", 0.055)}
               <site name="grip_center" pos="0 0 {hand_grip}" size="0.004" rgba="1 0 0 1"/>
 
               <body name="finger_l" pos="0 {finger_open + finger_t} {hand_grip}">

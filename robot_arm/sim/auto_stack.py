@@ -47,6 +47,13 @@ def plan(layers):
         # 손가락(위아래 1.2cm)이 블록 윗면을 완전히 벗어나는 높이
         top = min(max(bz + APPROACH, place_z + C.BLOCK / 2 + 0.03),
                   max_z(bx, by), max_z(tx, ty))
+        # 직전 위치의 높이와 거리를 유지한 채 먼저 다음 블록 방향으로 회전
+        # (탑 근처에서 바로 내려가면 탑을 칠 수 있음)
+        lastmove = [a for a in acts if a[0] == "move"]
+        if lastmove:
+            lx, ly, lz = lastmove[-1][1]
+            lr, byaw = math.hypot(lx, ly), math.atan2(by, bx)
+            acts.append(("move", (lr * math.cos(byaw), lr * math.sin(byaw), lz)))
         acts += [
             ("grip", 0.0),
             ("move", (bx, by, bz + APPROACH)),
@@ -58,13 +65,26 @@ def plan(layers):
             ("wait", 0.4),
             ("grip", 0.0), ("wait", 0.4),
         ]
-        if top - place_z < C.BLOCK / 2 + 0.015:
+        clear = C.BLOCK / 2 + 0.012 + 0.01   # 블록 윗면 + 손가락 반높이 + 여유
+        if top - place_z < clear:
             # 위로 충분히 못 빠지는 높은 층: 손가락이 블록 옆에 있으므로
             # 베이스 쪽(안쪽) 위로 비스듬히 빠짐 (이 높이에서는 안쪽일수록 더 높이 올라갈 수 있음)
             yaw = math.atan2(ty, tx)
             r0 = math.hypot(tx, ty)
-            for dr, dz in ((0.02, 0.01), (0.05, 0.04)):
-                acts.append(("move", ((r0 - dr) * math.cos(yaw), (r0 - dr) * math.sin(yaw), place_z + dz)))
+            acts.append(("move", ((r0 - 0.02) * math.cos(yaw), (r0 - 0.02) * math.sin(yaw), place_z + 0.01)))
+            for dr in (0.04, 0.05, 0.06, 0.03, 0.07, 0.08):   # 손가락이 블록 위로 벗어나는 높이까지 닿는 지점
+                px, py = (r0 - dr) * math.cos(yaw), (r0 - dr) * math.sin(yaw)
+                if max_z(px, py) >= place_z + clear:
+                    acts.append(("move", (px, py, min(max_z(px, py), place_z + 0.05))))
+                    break
+            else:
+                # 위로 빠질 수 없는 맨 꼭대기 층: 같은 높이에서 안쪽으로 수평으로 충분히 빠짐
+                # (손가락 끝이 블록 안쪽 면보다 안으로 들어오면 돌아도 블록에 닿지 않음)
+                for dr in (0.06, 0.07, 0.08, 0.05):
+                    px, py = (r0 - dr) * math.cos(yaw), (r0 - dr) * math.sin(yaw)
+                    if K.ik(px, py, place_z + 0.01).ok:
+                        acts.append(("move", (px, py, place_z + 0.01)))
+                        break
         else:
             acts.append(("move", (tx, ty, top)))
     # 마지막: 탑에서 위로 빠진 뒤 호를 따라 대기 자세로 (바로 이동하면 탑을 칠 수 있음)

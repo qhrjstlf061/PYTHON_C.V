@@ -17,7 +17,7 @@ import math
 # ---------------------------------------------------------------------------
 H0 = 0.075            # 테이블 면 -> 어깨 축 높이
 L1 = 0.105            # 어깨 축 -> 팔꿈치 축
-L2 = 0.050            # 팔꿈치 축 -> 손목 상하 축
+L2 = 0.100            # 팔꿈치 축 -> 손목 상하 축 (서보 혼 중심끼리, 재측정값)
 WRIST_TO_TIP = 0.160  # 손목 상하 축 -> 그리퍼 끝
 GRIP_FROM_TIP = 0.020 # 그리퍼 끝에서 블록 중심을 잡는 지점까지
 L3 = WRIST_TO_TIP - GRIP_FROM_TIP   # 손목 상하 축 -> 잡는 지점 (= 0.14)
@@ -41,11 +41,11 @@ PAD_HEIGHT = 0.0        # 트레이와 탑 자리 받침대 높이 (0이면 테�
 
 # 탑 자리와 블록 트레이 (작업 범위 분석 결과: sim/workspace_check.py)
 #   그리퍼를 수평으로 유지하고, 팔이 바닥판에 부딪히지 않는 조건으로 계산하면
-#   탑은 베이스 축에서 약 26cm, 트레이는 약 27cm에 두었을 때 4층까지 쌓을 수 있습니다.
+#   탑은 베이스 축에서 약 24~28cm, 트레이는 약 24~32cm 안에 두면 5층까지 쌓을 수 있습니다.
 #   트레이도 같은 거리에 호 모양으로 한 줄 배치 (블록 사이 간격 약 7cm, 손가락이 들어갈 자리)
 TOWER_R = 0.26
 TOWER_YAW_DEG = -60          # 오른쪽 앞
-TRAY_R = 0.27
+TRAY_R = 0.28
 TRAY_YAWS_DEG = (90, 74, 58, 42, 26, 10, -6)
 N_BLOCKS = len(TRAY_YAWS_DEG)
 TOWER_XY = (TOWER_R * math.cos(math.radians(TOWER_YAW_DEG)),
@@ -68,12 +68,13 @@ JOINT_NAMES = ("base_yaw", "shoulder", "elbow", "wrist_pitch", "wrist_roll", "gr
 #   center_us = 관절 0도(팔이 똑바로 선 자세)일 때의 펄스
 #   예) 팔꿈치 범위 -15~165도 -> 범위 가운데 75도가 1500us -> 0도는 1500 - 75/0.09 = 667us
 #
-# 실제 측정 (전원 끄고 손으로 접어 본 값): 어깨 180도, 팔꿈치 180도, 손목 한쪽 10도 / 반대쪽 90도
-# 블록 쌓기에 필요한 범위 (sim/workspace_check.py 결과, 4층 가능):
-#   어깨   -75 ~ 105도  (수평보다 15도 더 앞으로 숙일 수 있어야 함 -> 서보 혼을 15도 앞으로 옮겨 끼움)
-#   팔꿈치 -90 ~ 90도   (기본 조립 그대로)
-#   손목   -90 ~ 10도   (뒤로 90도 젖히고 앞으로는 10도만 필요)
-#   손목이 "앞으로 90도 / 뒤로 10도"라면 반대 방향이므로 손목 브라켓을 뒤집어 달아야 합니다.
+# 실제 측정 (전원 끄고 손으로 접어 본 값):
+#   어깨 180도, 팔꿈치 180도, 손목은 뒤로 20~30도 / 앞으로 90도 (서보 몸체가 브라켓에 걸림)
+# 지금 손목 방향 그대로는 그리퍼를 수평으로 낮출 수 없어서 블록을 쌓을 수 없음.
+# 손목 부분을 아래팔 축 기준으로 180도 뒤집어 달면 뒤로 90도 / 앞으로 20~30도가 되어 5층 가능:
+#   어깨   -90 ~ 90도   (기본 조립 그대로, 실제 사용 약 10~80도)
+#   팔꿈치 -60 ~ 120도  (앞으로 110도까지 필요 -> 서보 혼을 30도 앞으로 옮겨 끼움)
+#   손목   -90 ~ 25도   (뒤집어 단 뒤, 실제 사용 약 -80 ~ 15도)
 def _center(lo, hi):
     return round(1500 - ((lo + hi) / 2) / 0.09)
 
@@ -82,11 +83,11 @@ SERVOS = {
     "base_yaw":    dict(model="DS3218", speed=6.5, torque=1.86, deadband_us=3,
                         travel_deg=180, direction=1, center_us=1500, limit_deg=(-90, 90)),
     "shoulder":    dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
-                        travel_deg=180, direction=1, center_us=_center(-75, 105), limit_deg=(-75, 105)),
-    "elbow":       dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
                         travel_deg=180, direction=1, center_us=_center(-90, 90), limit_deg=(-90, 90)),
+    "elbow":       dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
+                        travel_deg=180, direction=1, center_us=_center(-60, 120), limit_deg=(-60, 120)),
     "wrist_pitch": dict(model="DS3218", speed=6.5, torque=1.86, deadband_us=3,
-                        travel_deg=180, direction=1, center_us=_center(-90, 10), limit_deg=(-90, 10)),
+                        travel_deg=180, direction=1, center_us=_center(-90, 25), limit_deg=(-90, 25)),
     "wrist_roll":  dict(model="DS3218", speed=6.5, torque=1.86, deadband_us=3,
                         travel_deg=180, direction=1, center_us=1500, limit_deg=(-90, 90)),
     # 그리퍼는 각도 대신 "열림(open_us) ~ 닫힘(close_us)" 두 값으로 다룸

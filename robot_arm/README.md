@@ -3,11 +3,12 @@
 로보콘 보급형 6자유도 로봇팔 + Arduino Uno + 센서 쉴드 V5.0.
 체험자가 손을 움직이면 로봇팔이 따라 움직여서, 제한 시간 안에 4cm 블록 탑을 높이 쌓는 게임입니다.
 
-현재 단계: **1단계 시뮬레이션 (키보드 조종)**
+현재 단계: **2단계 시뮬레이션 (웹캠 손 조종)**  
+1단계 키보드 조종 -> **2단계 웹캠 손으로 시뮬레이션 조종** -> 3단계 실제 로봇
 
 ## 설치 (VS Code)
 
-Python 3.10 ~ 3.12를 권장합니다 (다음 단계에서 쓸 MediaPipe 호환 버전).
+Python 3.10 이상이면 됩니다.
 
 ```bash
 cd robot_arm
@@ -20,12 +21,23 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+이미 설치해 둔 폴더라면 `pip install -r requirements.txt`를 한 번 더 실행하세요 (2단계에서 MediaPipe, OpenCV 추가).
+`import cv2`에서 오류가 나면 OpenCV가 두 종류 섞여 설치된 경우가 많습니다:
+
+```bash
+pip uninstall -y opencv-python opencv-contrib-python
+pip install opencv-contrib-python
+```
+
 ## 실행
 
 모든 명령은 `robot_arm` 폴더에서 실행합니다.
 
 | 명령 | 내용 |
 |---|---|
+| `python sim/run_cv.py` | **웹캠 손 인식으로 로봇팔 조종** (3D 화면 + 카메라 창) |
+| `python sim/run_cv.py --camera 1` | 다른 웹캠 사용 (USB 웹캠 등) |
+| `python sim/run_cv.py --source fake` | 웹캠 없이 가짜 손으로 시험 (3층 쌓기) |
 | `python sim/run_keyboard.py` | 키보드로 로봇팔 조종 (3D 화면 + 조종 패널) |
 | `python sim/auto_stack.py --layers 5` | 자동으로 블록 5층 쌓기 시연 |
 | `python sim/auto_stack.py --headless --layers 5` | 화면 없이 결과만 출력 |
@@ -35,6 +47,38 @@ pip install -r requirements.txt
 | `python sim/workspace_check.py --compare` | 서보 혼 조립 각도별 비교 |
 
 macOS에서는 3D 화면이 뜨는 명령을 `python` 대신 `mjpython`으로 실행하세요.
+
+### 웹캠 손 조종 (`run_cv.py`)
+
+창이 두 개 뜹니다. 3D 화면은 **로봇 뒤에서 본 시점**이라, 로봇 뒤에 서서 내 손을 로봇 손처럼 움직인다고 생각하면 됩니다.
+처음 실행할 때 손 인식 모델(약 8MB)을 `cv/models/`에 자동으로 받습니다.
+
+| 손 동작 | 로봇 |
+|---|---|
+| 손 왼쪽 / 오른쪽 | 베이스가 왼쪽 / 오른쪽으로 돎 |
+| 손 위 / 아래 | 그리퍼가 올라감 / 내려감 |
+| 손을 카메라 쪽으로 내밂 / 당김 | 멀리 뻗음 / 가까이 당김 (손이 크게 보이는 정도로 판단) |
+| 엄지 끝과 검지 끝을 붙임 / 뗌 | 그리퍼 닫기 / 열기 |
+
+- 그리퍼는 항상 수평으로 자동 유지되고, 손목 회전은 0으로 고정입니다.
+- 손이 처음 보이면 **0.5초 동안 손을 가만히** 두세요 (`measuring` 표시). 그때 손 거리가 "탑까지의 거리"로 맞춰집니다.
+  손이 3초 넘게 안 보였다가 다시 나타나면 (다음 사람) 자동으로 다시 맞춥니다.
+- 로봇이 갈 수 없는 곳을 가리키면 갈 수 있는 가장 가까운 곳에 멈추고 `ARM: at the edge`가 뜹니다.
+  카메라 창 오른쪽 막대의 초록 부분이 지금 높이에서 뻗을 수 있는 범위입니다 (tray = 블록 자리, tower = 탑 자리).
+- 손을 놓치면 로봇은 그 자리에 멈추고, 쥔 블록은 계속 쥐고 있습니다.
+
+키 입력은 **camera 창을 클릭한 상태**에서 하세요.
+
+| 키 | 기능 |
+|---|---|
+| C | 지금 손 거리로 기준 다시 맞추기 |
+| Space | 조종 멈춤 / 다시 시작 |
+| M | 좌우 거울 모드 켜기 / 끄기 |
+| H | 멈추고 대기 자세로 (Space로 다시 시작) |
+| B | 블록 다시 놓기 |
+| Q / Esc | 종료 |
+
+조종 감도는 `common/config.py`의 `CV_` 값으로 바꿉니다 (예: `CV_R_GAIN` 앞뒤 감도, `CV_PINCH_CLOSE_M` 집기 거리).
 
 ### 키보드 조종 (`run_keyboard.py`)
 
@@ -61,18 +105,26 @@ robot_arm/
 │  ├─ kinematics.py     정기구학 / 역기구학
 │  ├─ servo_map.py      관절 각도 <-> 서보 펄스(us) 변환
 │  ├─ motion.py         동작 다듬기 (아두이노 펌웨어에 그대로 옮길 로직)
-│  └─ teleop.py         조종기: 목표 위치 -> 서보 6개 펄스 (키보드/웹캠 공통)
+│  ├─ teleop.py         조종기: 목표 위치 -> 서보 6개 펄스 (키보드/웹캠 공통)
+│  └─ workspace.py      그리퍼 수평으로 갈 수 있는 영역, 못 가는 곳 -> 가장 가까운 곳
+├─ cv/                  웹캠 손 인식 (시뮬레이션과 실제 로봇 공통)
+│  ├─ hand_tracker.py   MediaPipe로 손바닥 위치, 크기, 엄지-검지 거리 측정
+│  ├─ hand_mapping.py   손 -> 로봇 목표 (떨림 필터, 기준 손 크기, 속도 제한)
+│  ├─ filters.py        One Euro 떨림 필터
+│  ├─ sources.py        웹캠/영상 읽기 스레드, 가짜 손
+│  └─ hud.py            카메라 창 표시
 ├─ firmware/
 │  └─ servo_center/     서보 초기화(1500us) + 하나씩 움직여 보는 테스트 스케치
 └─ sim/                 시뮬레이션
    ├─ model_builder.py  config.py 치수로 MuJoCo 로봇 모델 생성
    ├─ sim_arm.py        가상 아두이노 + 서보 (지연, 데드밴드, 속도, 기어 유격 흉내)
    ├─ run_keyboard.py   1단계: 키보드 조종
+   ├─ run_cv.py         2단계: 웹캠 손 조종
    ├─ auto_stack.py     자동 쌓기 테스트
    └─ workspace_check.py 작업 범위 / 최대 층수 분석
 ```
 
-나중에 웹캠 손 추적을 붙일 때는 키보드 대신 `Teleop.set_target()`에 손 위치를 넣고,
+키보드와 웹캠 모두 `Teleop.set_target()`에 목표 위치를 넣습니다.
 실제 로봇에서는 `SimArm.send_us()` 대신 시리얼로 같은 6개 펄스를 보내면 됩니다.
 
 ## 서보 초기화 (혼 끼우기 전에)

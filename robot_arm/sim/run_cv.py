@@ -1,0 +1,172 @@
+"""2단계: 웹캠으로 손을 인식해서 시뮬레이션 로봇팔 조종하기.
+
+창이 두 개 뜹니다.
+  - MuJoCo 3D 화면: 로봇 뒤에서 본 시점 (내 손 = 로봇 손 방향)
+  - camera: 웹캠 화면과 손 인식 결과. 키 입력은 이 창을 클릭한 상태에서 하세요
+
+조종
+  손 좌우            : 로봇이 좌우로 돎
+  손 위아래          : 그리퍼 높이
+  손 앞뒤            : 카메라 쪽으로 손을 내밀면 멀리 뻗음 (손이 크게 보이는 정도로 판단)
+  엄지 끝 + 검지 끝  : 붙이면 그리퍼 닫기, 떼면 열기
+  그리퍼는 항상 수평으로 자동 유지됩니다.
+
+처음 손이 보이면 0.5초 정도 손을 가만히 두세요. 그때 손 크기가 "탑까지의 거리"로 맞춰집니다.
+(손이 3초 넘게 안 보였다가 다시 나타나면 다음 사람으로 보고 자동으로 다시 맞춤)
+로봇이 갈 수 없는 곳을 가리키면 갈 수 있는 가장 가까운 곳에 멈춥니다 (ARM: at the edge).
+  C       : 지금 손 거리로 다시 맞추기
+  Space   : 조종 멈춤 / 다시 시작 (로봇은 그 자리에 멈춰 있음)
+  M       : 좌우 거울 모드 켜기 / 끄기
+  H       : 멈추고 대기 자세로    B : 블록 다시 놓기    Q / Esc : 종료
+
+실행 (robot_arm 폴더에서)
+  python sim/run_cv.py                    # 웹캠 0번
+  python sim/run_cv.py --camera 1         # 다른 웹캠
+  python sim/run_cv.py --video hand.mp4   # 녹화한 영상으로
+  python sim/run_cv.py --source fake      # 웹캠 없이 가짜 손으로 시험 (3층 쌓기)
+macOS에서는 python 대신 mjpython으로 실행해야 합니다.
+"""
+import argparse
+import contextlib
+import os
+import sys
+import time
+
+import cv2
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from common import config as C  # noqa: E402
+from common.teleop import Teleop  # noqa: E402
+from cv.hand_mapping import HandMapper  # noqa: E402
+from cv.hud import draw_hud  # noqa: E402
+from cv.sources import FakeHand, TrackedCamera  # noqa: E402
+from sim.sim_arm import SimArm, DT_CTRL  # noqa: E402
+
+WIN = "camera"
+
+
+def make_source(args):
+    if args.source == "fake":
+        return FakeHand(args.layers)
+    src = TrackedCamera(camera=args.camera, video=args.video, mirror=not args.no_mirror)
+    src.start()
+    print("웹캠과 손 인식 모델을 준비하는 중...")
+    src.ready.wait()
+    if src.error is not None:
+        print(f"오류: {src.error}")
+        if not args.video:
+            print("  - 다른 프로그램(줌, 카메라 앱 등)이 웹캠을 쓰고 있지 않은지 확인하세요.")
+            print("  - 웹캠이 여러 개면 --camera 1 처럼 번호를 바꿔 보세요.")
+        sys.exit(1)
+    return src
+
+
+def run(args):
+    arm = SimArm()
+    tele = Teleop()
+    arm.reset(tele.solve())
+    arm.reset_blocks()
+    mapper = HandMapper()
+    src = make_source(args)
+    fake = args.source == "fake"
+    realtime = not (fake and args.headless)
+    show = not args.headless
+
+    viewer_ctx = contextlib.nullcontext(None)
+    if show:
+        import mujoco.viewer
+        viewer_ctx = mujoco.viewer.launch_passive(arm.model, arm.data)
+        cv2.namedWindow(WIN, cv2.WINDOW_AUTOSIZE)
+    with viewer_ctx as viewer:
+        if viewer is not None:
+            # 로봇 뒤에서 앞을 보는 시점: 화면 오른쪽 = 로봇 오른쪽 = 내 손 오른쪽
+            viewer.cam.lookat[:] = (0.15, 0.0, 0.08)
+            viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 0.75, 0, -35
+        return _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show)
+
+
+def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
+    paused = False
+    last_seq = -1
+    obs = frame = None
+    tick = 0
+    t0 = time.perf_counter()
+    next_t = t0
+    try:
+        while True:
+            t = (time.perf_counter() - t0) if realtime else tick * DT_CTRL
+            seq, frame_new, obs_new, t_obs = src.poll(t)
+            if seq != last_seq:
+                last_seq = seq
+                frame, obs = frame_new, obs_new
+                if not paused:
+                    mapper.update(obs, t_obs)
+
+            x, y, z = mapper.step(DT_CTRL)
+            tele.set_target(x, y, z)
+            tele.grip = mapper.grip
+            arm.send_us(tele.solve())
+            arm.step()
+            tick += 1
+
+            if viewer is not None:
+                if not viewer.is_running():
+                    break
+                viewer.sync()
+            if show and tick % 2 == 0:
+                cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.tower_height(), paused, src.fps))
+                key = cv2.waitKey(1) & 0xFF
+                k = chr(key).lower() if key < 128 else ""
+                if key == 27 or k == "q":
+                    break
+                elif k == " ":
+                    paused = not paused
+                elif k == "c":
+                    mapper.recalibrate()
+                elif k == "m" and not fake:
+                    src.mirror = not src.mirror
+                elif k == "h":
+                    paused = True
+                    mapper.home()
+                elif k == "b":
+                    arm.reset_blocks()
+
+            if fake and src.ended:
+                break
+            if getattr(src, "ended", False) and args.video:
+                break
+            if realtime:
+                next_t += DT_CTRL
+                sleep = next_t - time.perf_counter()
+                if sleep > 0:
+                    time.sleep(sleep)
+                else:
+                    next_t = time.perf_counter()
+    finally:
+        src.stop()
+        if show:
+            try:
+                cv2.destroyAllWindows()
+            except cv2.error:
+                pass
+    h = arm.tower_height()
+    print(f"탑 높이: {h}층")
+    return h
+
+
+def main():
+    ap = argparse.ArgumentParser(description="웹캠 손 인식으로 시뮬레이션 로봇팔 조종")
+    ap.add_argument("--camera", type=int, default=C.CV_CAMERA_INDEX, help="웹캠 번호 (기본 0)")
+    ap.add_argument("--video", help="웹캠 대신 영상 파일로")
+    ap.add_argument("--source", choices=["camera", "fake"], default="camera",
+                    help="fake = 웹캠 없이 가짜 손으로 시험")
+    ap.add_argument("--layers", type=int, default=3, help="가짜 손이 쌓을 층수")
+    ap.add_argument("--no-mirror", action="store_true", help="거울 모드 끄기")
+    ap.add_argument("--headless", action="store_true", help="화면 없이 실행 (가짜 손 시험용)")
+    args = ap.parse_args()
+    run(args)
+
+
+if __name__ == "__main__":
+    main()

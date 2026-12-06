@@ -155,6 +155,33 @@ GRIP_ABOVE_CENTER = 0.004
 MIN_GRIP_Z = PAD_HEIGHT + BLOCK / 2 + GRIP_ABOVE_CENTER
 MAX_RADIUS = L1 + L2 + L3        # 이론상 최대 거리
 
+# ---------------------------------------------------------------------------
+# 웹캠 손 추적 -> 로봇 목표 (cv/hand_mapping.py)
+#   이 로봇은 베이스가 돌고, 팔을 뻗고, 올리는 구조라서 원통 좌표로 바꿉니다.
+#     손 좌우 (화면 가로 u)   -> 베이스 회전 각도
+#     손 위아래 (화면 세로 v) -> 잡는 지점 높이
+#     손 앞뒤 (손바닥 크기)   -> 베이스 축에서 잡는 지점까지 거리
+#     엄지 끝-검지 끝 거리   -> 그리퍼 (가까우면 닫기)
+# ---------------------------------------------------------------------------
+CV_CAMERA_INDEX = 0
+CV_FRAME_SIZE = (640, 480)
+CV_MIRROR = True                      # 거울처럼 보이게 (내 오른쪽 = 화면 오른쪽)
+CV_U_RANGE = (0.15, 0.85)             # 화면 가로 이 범위를
+CV_YAW_RANGE_DEG = (90.0, -90.0)      #   베이스 회전 +90(왼쪽) ~ -90도(오른쪽)로
+CV_V_RANGE = (0.15, 0.85)             # 화면 세로 이 범위를
+CV_Z_RANGE = (0.22, MIN_GRIP_Z)       #   높이 22cm(수평 그리퍼로 닿는 최고 높이) ~ 바닥으로
+CV_R_MID = TOWER_R                    # 기준 손 크기일 때 거리 (탑 거리)
+CV_R_GAIN = 0.25                      # 손이 10% 크게 보이면 2.5cm 더 뻗음
+CV_R_RANGE = (0.16, 0.34)
+CV_CALIB_FRAMES = 15                  # 처음 손이 보이면 이만큼의 프레임으로 기준 손 크기를 정함
+CV_PINCH_CLOSE_M = 0.030              # 엄지-검지 끝이 3cm보다 가까우면 닫기
+CV_PINCH_OPEN_M = 0.050               # 5cm보다 멀어지면 열기 (사이 값은 이전 상태 유지)
+CV_FILTER_UV = dict(min_cutoff=1.0, beta=3.0)     # 떨림 필터 (One Euro)
+CV_FILTER_SIZE = dict(min_cutoff=0.6, beta=1.5)
+CV_RATE = dict(yaw=math.radians(240), r=0.40, z=0.50)   # 목표가 움직이는 최대 속도 (/s)
+CV_LOST_RESET_S = 0.5                 # 손이 이만큼 안 보였다가 다시 보이면 필터를 새로 시작
+CV_RECALIB_LOST_S = 3.0               # 손이 이만큼 안 보였다가 나타나면 (다음 사람) 기준 손 크기를 다시 잼
+
 
 def deg(x):
     return math.radians(x)

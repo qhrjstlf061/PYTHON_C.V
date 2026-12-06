@@ -57,6 +57,7 @@ TOWER_XY = (TOWER_R * math.cos(math.radians(TOWER_YAW_DEG)),
 #                (MG996R 0.19s/60도 = 5.5, DS3225 0.15s/60도 = 7.0)
 #   torque     : 최대 토크 (N*m), 5V 기준 대략값 (kg*cm x 0.098)
 #   travel_deg : 500~2500us 동안 회전하는 각도 (180도 버전)
+#                DS3225: 실제 확인 결과 180도 버전 (500 -> 2500us 반 바퀴)
 #   direction  : 펄스가 커질 때 관절 각도가 +이면 1, 반대면 -1
 #   center_us  : 관절 0도일 때 펄스 (캘리브레이션으로 서보마다 조정)
 #   limit_deg  : 소프트웨어 각도 제한 (기구에 부딪히지 않는 범위)

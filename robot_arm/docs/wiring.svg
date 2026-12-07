@@ -1,0 +1,630 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1840" viewBox="0 0 2000 1840" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR',sans-serif">
+<rect x="0" y="0" width="2000" height="1840" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="30" y="50" font-size="32" font-weight="800" fill="#1d1d1f" text-anchor="start">로봇팔 배선도 — 전원 · 서보 · 아두이노</text>
+<text x="30" y="84" font-size="16" font-weight="400" fill="#5f6670" text-anchor="start">LRS-100-5 (5V) → 단자대 2개 → 서보 6개   ·   신호: Arduino Uno + 센서 쉴드 V5.0   ·   서보 전원은 쉴드를 거치지 않아요</text>
+<polyline points="1250,35 1290,35" fill="none" stroke="#d62828" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1302" y="40" font-size="15" font-weight="600" fill="#1d1d1f" text-anchor="start">+5V 서보 전원</text>
+<polyline points="1530,35 1570,35" fill="none" stroke="#202124" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1582" y="40" font-size="15" font-weight="600" fill="#1d1d1f" text-anchor="start">− (GND) 굵은 선</text>
+<polyline points="1250,69 1290,69" fill="none" stroke="#8b5a2b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1302" y="74" font-size="15" font-weight="600" fill="#1d1d1f" text-anchor="start">서보 갈색선 (−)</text>
+<polyline points="1530,69 1570,69" fill="none" stroke="#f28c00" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1582" y="74" font-size="15" font-weight="600" fill="#1d1d1f" text-anchor="start">신호선 (쉴드 S핀)</text>
+<rect x="1810" y="24" width="40" height="18" rx="4" fill="none" stroke="#d62828" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1810" y="74" font-size="15" font-weight="700" fill="#d62828" text-anchor="start">220V</text>
+<rect x="400" y="136" width="1560" height="76" rx="6" fill="#3b3f45" stroke="none" stroke-width="1"/>
+<line x1="530" y1="140" x2="530" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="660" y1="140" x2="660" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="790" y1="140" x2="790" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="920" y1="140" x2="920" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="1050" y1="140" x2="1050" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="1180" y1="140" x2="1180" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="1310" y1="140" x2="1310" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="1440" y1="140" x2="1440" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="1570" y1="140" x2="1570" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="1700" y1="140" x2="1700" y2="208" stroke="#5f646b" stroke-width="2"/>
+<line x1="1830" y1="140" x2="1830" y2="208" stroke="#5f646b" stroke-width="2"/>
+<rect x="408" y="148" width="1544" height="16" rx="3" fill="#c7cbd1" stroke="#8d939b" stroke-width="1"/>
+<rect x="374" y="136" width="22" height="76" rx="3" fill="#d62828" stroke="none" stroke-width="1"/>
+<text x="385" y="183" font-size="26" font-weight="900" fill="#fff" text-anchor="middle">+</text>
+<rect x="336" y="1004" width="1560" height="76" rx="6" fill="#3b3f45" stroke="none" stroke-width="1"/>
+<line x1="466" y1="1008" x2="466" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="596" y1="1008" x2="596" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="726" y1="1008" x2="726" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="856" y1="1008" x2="856" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="986" y1="1008" x2="986" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="1116" y1="1008" x2="1116" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="1246" y1="1008" x2="1246" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="1376" y1="1008" x2="1376" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="1506" y1="1008" x2="1506" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="1636" y1="1008" x2="1636" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<line x1="1766" y1="1008" x2="1766" y2="1076" stroke="#5f646b" stroke-width="2"/>
+<rect x="344" y="1052" width="1544" height="16" rx="3" fill="#c7cbd1" stroke="#8d939b" stroke-width="1"/>
+<rect x="310" y="1004" width="22" height="76" rx="3" fill="#000" stroke="none" stroke-width="1"/>
+<text x="321" y="1051" font-size="26" font-weight="900" fill="#fff" text-anchor="middle">−</text>
+<text x="374" y="124" font-size="17" font-weight="800" fill="#d62828" text-anchor="start">+ 단자대  (TB-2512 · 빨간 테이프)</text>
+<text x="700" y="124" font-size="14" font-weight="400" fill="#5f6670" text-anchor="start">쇼트바를 끼우면 12칸이 모두 이어져요 (위아래 나사 24개 전부 +)</text>
+<text x="310" y="1108" font-size="17" font-weight="800" fill="#202124" text-anchor="start">− 단자대  (TB-2512 · 검정 테이프)</text>
+<text x="636" y="1108" font-size="14" font-weight="400" fill="#5f6670" text-anchor="start">쇼트바를 끼우면 12칸이 모두 이어져요 (위아래 나사 24개 전부 −)</text>
+<text x="1960" y="124" font-size="13" font-weight="700" fill="#8d939b" text-anchor="end">쇼트바</text>
+<rect x="1130" y="290" width="355" height="288" rx="10" fill="#1b6fa8" stroke="#0f4f7a" stroke-width="2"/>
+<rect x="1145" y="302" width="56" height="30" rx="3" fill="#2b78c9" stroke="#14508f" stroke-width="1"/>
+<circle cx="1159" cy="317" r="8" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1154" y1="317" x2="1164" y2="317" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1187" cy="317" r="8" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1182" y1="317" x2="1192" y2="317" stroke="#6b7078" stroke-width="2"/>
+<text x="1208" y="314" font-size="12" font-weight="700" fill="#fff" text-anchor="start">외부 전원 단자</text>
+<text x="1208" y="330" font-size="12" font-weight="700" fill="#ffe08a" text-anchor="start">→ 비워 둠</text>
+<rect x="1146" y="344" width="26" height="16" rx="2" fill="#f2c200" stroke="none" stroke-width="1"/>
+<path d="M1144,342 L1174,362 M1174,342 L1144,362" stroke="#d62828" stroke-width="3"/>
+<text x="1180" y="357" font-size="12" font-weight="700" fill="#ffe08a" text-anchor="start">SEL 점퍼 → 빼기</text>
+<text x="1307" y="404" font-size="18" font-weight="800" fill="#fff" text-anchor="middle">Arduino Uno</text>
+<text x="1307" y="427" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">+ 센서 쉴드 V5.0</text>
+<text x="1307" y="449" font-size="12" font-weight="400" fill="#cfe3f5" text-anchor="middle">(아두이노 위에 쉴드를 끼운 상태)</text>
+<text x="1142" y="484" font-size="11" font-weight="700" fill="#ffb3b3" text-anchor="start">0·1번 칸: 사용 금지 (USB 통신)</text>
+<rect x="1455" y="300" width="30" height="38" rx="3" fill="#9aa0a6" stroke="#5f646b" stroke-width="1"/>
+<text x="1470" y="354" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">USB</text>
+<rect x="1146" y="512" width="176" height="56" rx="2" fill="#151515" stroke="none" stroke-width="1"/>
+<rect x="1332" y="512" width="130" height="56" rx="2" fill="#151515" stroke="none" stroke-width="1"/>
+<text x="1157" y="503" font-size="10" font-weight="700" fill="#ffb3b3" text-anchor="middle">0</text>
+<rect x="1154" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1154" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1154" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1179" y="503" font-size="10" font-weight="700" fill="#ffb3b3" text-anchor="middle">1</text>
+<rect x="1176" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1176" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1176" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1201" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<rect x="1198" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1198" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1198" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1223" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<rect x="1220" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1220" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1220" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1245" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<rect x="1242" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1242" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1242" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1267" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<rect x="1264" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1264" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1264" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1289" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<rect x="1286" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1286" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1286" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1311" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<rect x="1308" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1308" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1308" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1343" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<rect x="1340" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1340" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1340" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1365" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">9</text>
+<rect x="1362" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1362" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1362" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1387" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">10</text>
+<rect x="1384" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1384" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1384" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1409" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">11</text>
+<rect x="1406" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1406" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1406" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1431" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">12</text>
+<rect x="1428" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1428" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1428" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1453" y="503" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">13</text>
+<rect x="1450" y="519" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1450" y="537" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<rect x="1450" y="555" width="6" height="6" rx="0" fill="#d4af37" stroke="none" stroke-width="1"/>
+<text x="1474" y="526" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">S</text>
+<text x="1474" y="544" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">V</text>
+<text x="1474" y="562" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">G</text>
+<polyline points="1470,300 1470,262" fill="none" stroke="#6b7078" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1290" y="228" width="195" height="34" rx="6" fill="#4a4f57" stroke="none" stroke-width="1"/>
+<text x="1387" y="250" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">USB 케이블 → 노트북</text>
+<rect x="1812" y="290" width="176" height="180" rx="10" fill="#f4f6f8" stroke="#c4c9d0" stroke-width="1.5"/>
+<rect x="1850" y="306" width="100" height="60" rx="4" fill="#2f3338" stroke="none" stroke-width="1"/>
+<rect x="1856" y="312" width="88" height="48" rx="2" fill="#5d8fd6" stroke="none" stroke-width="1"/>
+<circle cx="1900" cy="309" r="2.5" fill="#9be39b" stroke="none" stroke-width="1"/>
+<path d="M1836,370 L1964,370 L1972,382 L1828,382 Z" fill="#9aa0a6"/>
+<text x="1900" y="410" font-size="16" font-weight="800" fill="#1d1d1f" text-anchor="middle">노트북</text>
+<text x="1900" y="432" font-size="12" font-weight="400" fill="#5f6670" text-anchor="middle">웹캠 · 프로그램 실행</text>
+<text x="1900" y="452" font-size="12" font-weight="400" fill="#5f6670" text-anchor="middle">쉴드와 USB로 연결</text>
+<rect x="40" y="300" width="260" height="440" rx="8" fill="#c9ced6" stroke="#8a919c" stroke-width="2"/>
+<rect x="250" y="350" width="50" height="360" rx="3" fill="#2d2f33" stroke="none" stroke-width="1"/>
+<text x="56" y="334" font-size="12" font-weight="800" fill="#4a4f57" text-anchor="start">MEAN WELL</text>
+<text x="56" y="362" font-size="24" font-weight="900" fill="#1d1d1f" text-anchor="start">LRS-100-5</text>
+<text x="56" y="386" font-size="15" font-weight="700" fill="#33373d" text-anchor="start">5V 18A</text>
+<circle cx="64" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="64" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="78" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="92" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="106" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="120" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="134" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="148" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="414" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="428" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="442" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="456" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="470" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="484" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="498" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="512" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="526" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<circle cx="162" cy="540" r="3" fill="#aeb4bc" stroke="none" stroke-width="1"/>
+<text x="244" y="385" font-size="14" font-weight="800" fill="#d62828" text-anchor="end">⑦ +V</text>
+<text x="244" y="435" font-size="14" font-weight="800" fill="#d62828" text-anchor="end">⑥ +V</text>
+<text x="244" y="485" font-size="14" font-weight="800" fill="#202124" text-anchor="end">⑤ −V</text>
+<text x="244" y="535" font-size="14" font-weight="800" fill="#202124" text-anchor="end">④ −V</text>
+<text x="244" y="585" font-size="14" font-weight="800" fill="#2e9e44" text-anchor="end">③ FG ← 초록/노랑</text>
+<text x="244" y="635" font-size="14" font-weight="800" fill="#1f6fd1" text-anchor="end">② N ← 파랑</text>
+<text x="244" y="685" font-size="14" font-weight="800" fill="#7b4b20" text-anchor="end">① L ← 갈색</text>
+<circle cx="64" cy="718" r="9" fill="#e8e8e8" stroke="#666" stroke-width="1.5"/>
+<path d="M58,718 L70,718 M64,712 L64,724" stroke="#666" stroke-width="2"/>
+<text x="80" y="723" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="start">V.ADJ</text>
+<text x="124" y="723" font-size="11" font-weight="400" fill="#5f6670" text-anchor="start">(5.0 → 최대 5.5V)</text>
+<rect x="24" y="556" width="342" height="438" rx="12" fill="none" stroke="#d62828" stroke-width="2.5" stroke-dasharray="9 6"/>
+<rect x="40" y="866" width="250" height="64" rx="8" fill="#f3f3f3" stroke="#9aa0a6" stroke-width="1.5"/>
+<rect x="50" y="882" width="16" height="32" rx="3" fill="#d62828" stroke="none" stroke-width="1"/>
+<circle cx="110" cy="898" r="16" fill="#e2e2e2" stroke="#aaa" stroke-width="1"/>
+<circle cx="105" cy="898" r="2.5" fill="#666" stroke="none" stroke-width="1"/>
+<circle cx="115" cy="898" r="2.5" fill="#666" stroke="none" stroke-width="1"/>
+<circle cx="170" cy="898" r="16" fill="#e2e2e2" stroke="#aaa" stroke-width="1"/>
+<circle cx="165" cy="898" r="2.5" fill="#666" stroke="none" stroke-width="1"/>
+<circle cx="175" cy="898" r="2.5" fill="#666" stroke="none" stroke-width="1"/>
+<circle cx="230" cy="898" r="16" fill="#e2e2e2" stroke="#aaa" stroke-width="1"/>
+<circle cx="225" cy="898" r="2.5" fill="#666" stroke="none" stroke-width="1"/>
+<circle cx="235" cy="898" r="2.5" fill="#666" stroke="none" stroke-width="1"/>
+<text x="40" y="952" font-size="13" font-weight="700" fill="#1d1d1f" text-anchor="start">220V 멀티탭 (스위치 = 전체 전원 스위치)</text>
+<path d="M48,968 L57.28,984 L38.72,984 Z" fill="#d62828"/>
+<text x="48" y="981" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">!</text>
+<text x="62" y="982" font-size="13" font-weight="800" fill="#d62828" text-anchor="start">220V: 꼭 플러그 뽑고, 어른과 함께 작업</text>
+<polyline points="275,580 344,580 344,790" fill="none" stroke="#2e9e44" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="275,580 344,580 344,790" fill="none" stroke="#f2d22e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 8"/>
+<polyline points="275,630 330,630 330,790" fill="none" stroke="#1f6fd1" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="275,680 316,680 316,790" fill="none" stroke="#7b4b20" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="304" y="770" width="52" height="32" rx="7" fill="#8f959d" stroke="none" stroke-width="1"/>
+<polyline points="330,802 330,898 241,898" fill="none" stroke="#8f959d" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="212" y="886" width="30" height="24" rx="4" fill="#3a3d42" stroke="none" stroke-width="1"/>
+<text x="322" y="846" font-size="12" font-weight="700" fill="#1d1d1f" text-anchor="end" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">3P 코드</text>
+<polyline points="275,380 465,380 465,192" fill="none" stroke="#d62828" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="275,430 595,430 595,192" fill="none" stroke="#d62828" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="275,480 531,480 531,1024" fill="none" stroke="#202124" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="275,530 401,530 401,1024" fill="none" stroke="#202124" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="530" y="300" font-size="13" font-weight="800" fill="#d62828" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">빨강 굵은 선</text>
+<text x="530" y="318" font-size="12" font-weight="600" fill="#5f6670" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">16~18AWG ×2</text>
+<text x="466" y="800" font-size="13" font-weight="800" fill="#202124" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">검정 굵은 선</text>
+<text x="466" y="818" font-size="12" font-weight="600" fill="#5f6670" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">16~18AWG ×2</text>
+<polyline points="725,192 725,594" fill="none" stroke="#1d1d1f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="725,608 725,960 661,960 661,1024" fill="none" stroke="#1d1d1f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="703" y1="594" x2="747" y2="594" stroke="#1d1d1f" stroke-width="5"/>
+<path d="M703,612 Q725,600 747,612" fill="none" stroke="#1d1d1f" stroke-width="5"/>
+<text x="753" y="590" font-size="16" font-weight="900" fill="#d62828" text-anchor="start">+</text>
+<text x="712" y="560" font-size="15" font-weight="800" fill="#1d1d1f" text-anchor="end" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">커패시터</text>
+<text x="712" y="579" font-size="12" font-weight="600" fill="#5f6670" text-anchor="end" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2200µF 16V</text>
+<text x="712" y="604" font-size="12" font-weight="800" fill="#d62828" text-anchor="end" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">긴 다리 = + (위)</text>
+<text x="712" y="622" font-size="12" font-weight="800" fill="#202124" text-anchor="end" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round">흰 띠 쪽 = − (아래)</text>
+<polyline points="1311,568 1311,1024" fill="none" stroke="#202124" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1299" y="872" font-size="14" font-weight="800" fill="#202124" text-anchor="end">공통 접지선</text>
+<text x="1299" y="891" font-size="12" font-weight="400" fill="#5f6670" text-anchor="end">아무 점퍼선 OK</text>
+<text x="1299" y="910" font-size="12" font-weight="800" fill="#d62828" text-anchor="end">꼭 연결하세요!</text>
+<polyline points="855,830 855,192" fill="none" stroke="#d62828" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="843,830 843,785 791,785 791,1024" fill="none" stroke="#8b5a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="985,830 985,192" fill="none" stroke="#d62828" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="973,830 973,785 921,785 921,1024" fill="none" stroke="#8b5a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1115,830 1115,192" fill="none" stroke="#d62828" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1103,830 1103,785 1051,785 1051,1024" fill="none" stroke="#8b5a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1505,830 1505,192" fill="none" stroke="#d62828" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1481,830 1481,785 1441,785 1441,1024" fill="none" stroke="#8b5a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1635,830 1635,192" fill="none" stroke="#d62828" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1611,830 1611,785 1571,785 1571,1024" fill="none" stroke="#8b5a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1765,830 1765,192" fill="none" stroke="#d62828" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1741,830 1741,785 1701,785 1701,1024" fill="none" stroke="#8b5a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="867,830 867,640 1223,640 1223,568" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="867,830 867,640 1223,640 1223,568" fill="none" stroke="#f28c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="997,830 997,690 1267,690 1267,568" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="997,830 997,690 1267,690 1267,568" fill="none" stroke="#f28c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1127,830 1127,740 1289,740 1289,568" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1127,830 1127,740 1289,740 1289,568" fill="none" stroke="#f28c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1493,830 1493,740 1365,740 1365,568" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1493,830 1493,740 1365,740 1365,568" fill="none" stroke="#f28c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1623,830 1623,690 1387,690 1387,568" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1623,830 1623,690 1387,690 1387,568" fill="none" stroke="#f28c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1753,830 1753,640 1409,640 1409,568" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1753,830 1753,640 1409,640 1409,568" fill="none" stroke="#f28c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1214" y="512" width="18" height="56" rx="2" fill="#0d0d0d" stroke="#666" stroke-width="1"/>
+<circle cx="1223" cy="522" r="4" fill="#f28c00" stroke="none" stroke-width="1"/>
+<rect x="1258" y="512" width="18" height="56" rx="2" fill="#0d0d0d" stroke="#666" stroke-width="1"/>
+<circle cx="1267" cy="522" r="4" fill="#f28c00" stroke="none" stroke-width="1"/>
+<rect x="1280" y="512" width="18" height="56" rx="2" fill="#0d0d0d" stroke="#666" stroke-width="1"/>
+<circle cx="1289" cy="522" r="4" fill="#f28c00" stroke="none" stroke-width="1"/>
+<rect x="1356" y="512" width="18" height="56" rx="2" fill="#0d0d0d" stroke="#666" stroke-width="1"/>
+<circle cx="1365" cy="522" r="4" fill="#f28c00" stroke="none" stroke-width="1"/>
+<rect x="1378" y="512" width="18" height="56" rx="2" fill="#0d0d0d" stroke="#666" stroke-width="1"/>
+<circle cx="1387" cy="522" r="4" fill="#f28c00" stroke="none" stroke-width="1"/>
+<rect x="1400" y="512" width="18" height="56" rx="2" fill="#0d0d0d" stroke="#666" stroke-width="1"/>
+<circle cx="1409" cy="522" r="4" fill="#f28c00" stroke="none" stroke-width="1"/>
+<rect x="1305" y="550" width="12" height="18" rx="2" fill="#0d0d0d" stroke="#666" stroke-width="1"/>
+<circle cx="465" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="458" y1="156" x2="472" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="465" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="458" y1="192" x2="472" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="465" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">1</text>
+<circle cx="401" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="394" y1="1024" x2="408" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="401" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="394" y1="1060" x2="408" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="401" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">1</text>
+<circle cx="595" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="588" y1="156" x2="602" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="595" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="588" y1="192" x2="602" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="595" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">2</text>
+<circle cx="531" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="524" y1="1024" x2="538" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="531" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="524" y1="1060" x2="538" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="531" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">2</text>
+<circle cx="725" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="718" y1="156" x2="732" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="725" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="718" y1="192" x2="732" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="725" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">3</text>
+<circle cx="661" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="654" y1="1024" x2="668" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="661" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="654" y1="1060" x2="668" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="661" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">3</text>
+<circle cx="855" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="848" y1="156" x2="862" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="855" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="848" y1="192" x2="862" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="855" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">4</text>
+<circle cx="791" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="784" y1="1024" x2="798" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="791" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="784" y1="1060" x2="798" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="791" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">4</text>
+<circle cx="985" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="978" y1="156" x2="992" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="985" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="978" y1="192" x2="992" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="985" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">5</text>
+<circle cx="921" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="914" y1="1024" x2="928" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="921" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="914" y1="1060" x2="928" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="921" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">5</text>
+<circle cx="1115" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1108" y1="156" x2="1122" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1115" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1108" y1="192" x2="1122" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="1115" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">6</text>
+<circle cx="1051" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1044" y1="1024" x2="1058" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1051" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1044" y1="1060" x2="1058" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="1051" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">6</text>
+<circle cx="1245" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1238" y1="156" x2="1252" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1245" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1238" y1="192" x2="1252" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="1245" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">7</text>
+<circle cx="1181" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1174" y1="1024" x2="1188" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1181" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1174" y1="1060" x2="1188" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="1181" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">7</text>
+<circle cx="1375" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1368" y1="156" x2="1382" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1375" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1368" y1="192" x2="1382" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="1375" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">8</text>
+<circle cx="1311" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1304" y1="1024" x2="1318" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1311" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1304" y1="1060" x2="1318" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="1311" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">8</text>
+<circle cx="1505" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1498" y1="156" x2="1512" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1505" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1498" y1="192" x2="1512" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="1505" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">9</text>
+<circle cx="1441" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1434" y1="1024" x2="1448" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1441" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1434" y1="1060" x2="1448" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="1441" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">9</text>
+<circle cx="1635" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1628" y1="156" x2="1642" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1635" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1628" y1="192" x2="1642" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="1635" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">10</text>
+<circle cx="1571" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1564" y1="1024" x2="1578" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1571" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1564" y1="1060" x2="1578" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="1571" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">10</text>
+<circle cx="1765" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1758" y1="156" x2="1772" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1765" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1758" y1="192" x2="1772" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="1765" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">11</text>
+<circle cx="1701" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1694" y1="1024" x2="1708" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1701" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1694" y1="1060" x2="1708" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="1701" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">11</text>
+<circle cx="1895" cy="156" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1888" y1="156" x2="1902" y2="156" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1895" cy="192" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1888" y1="192" x2="1902" y2="192" stroke="#6b7078" stroke-width="2"/>
+<text x="1895" y="178" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">12</text>
+<circle cx="1831" cy="1024" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1824" y1="1024" x2="1838" y2="1024" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1831" cy="1060" r="10" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1824" y1="1060" x2="1838" y2="1060" stroke="#6b7078" stroke-width="2"/>
+<text x="1831" y="1046" font-size="11" font-weight="800" fill="#e8eaed" text-anchor="middle">12</text>
+<circle cx="275" cy="380" r="11" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="267" y1="380" x2="283" y2="380" stroke="#6b7078" stroke-width="2"/>
+<circle cx="275" cy="430" r="11" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="267" y1="430" x2="283" y2="430" stroke="#6b7078" stroke-width="2"/>
+<circle cx="275" cy="480" r="11" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="267" y1="480" x2="283" y2="480" stroke="#6b7078" stroke-width="2"/>
+<circle cx="275" cy="530" r="11" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="267" y1="530" x2="283" y2="530" stroke="#6b7078" stroke-width="2"/>
+<circle cx="275" cy="580" r="11" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="267" y1="580" x2="283" y2="580" stroke="#6b7078" stroke-width="2"/>
+<circle cx="275" cy="630" r="11" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="267" y1="630" x2="283" y2="630" stroke="#6b7078" stroke-width="2"/>
+<circle cx="275" cy="680" r="11" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="267" y1="680" x2="283" y2="680" stroke="#6b7078" stroke-width="2"/>
+<rect x="835" y="796" width="40" height="12" rx="2" fill="#111" stroke="none" stroke-width="1"/>
+<rect x="815" y="830" width="80" height="95" rx="8" fill="#2f3338" stroke="#1a1c1f" stroke-width="1.5"/>
+<text x="855" y="856" font-size="19" font-weight="900" fill="#ffd08a" text-anchor="middle">D3</text>
+<text x="855" y="880" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">베이스 회전</text>
+<text x="855" y="902" font-size="12" font-weight="400" fill="#c8ccd2" text-anchor="middle">MG996R</text>
+<rect x="965" y="796" width="40" height="12" rx="2" fill="#111" stroke="none" stroke-width="1"/>
+<rect x="945" y="830" width="80" height="95" rx="8" fill="#2f3338" stroke="#1a1c1f" stroke-width="1.5"/>
+<text x="985" y="856" font-size="19" font-weight="900" fill="#ffd08a" text-anchor="middle">D5</text>
+<text x="985" y="880" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">어깨</text>
+<text x="985" y="902" font-size="12" font-weight="400" fill="#c8ccd2" text-anchor="middle">DS3225</text>
+<rect x="1095" y="796" width="40" height="12" rx="2" fill="#111" stroke="none" stroke-width="1"/>
+<rect x="1075" y="830" width="80" height="95" rx="8" fill="#2f3338" stroke="#1a1c1f" stroke-width="1.5"/>
+<text x="1115" y="856" font-size="19" font-weight="900" fill="#ffd08a" text-anchor="middle">D6</text>
+<text x="1115" y="880" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">팔꿈치</text>
+<text x="1115" y="902" font-size="12" font-weight="400" fill="#c8ccd2" text-anchor="middle">DS3225</text>
+<rect x="1473" y="796" width="40" height="12" rx="2" fill="#111" stroke="none" stroke-width="1"/>
+<rect x="1453" y="830" width="80" height="95" rx="8" fill="#2f3338" stroke="#1a1c1f" stroke-width="1.5"/>
+<text x="1493" y="856" font-size="19" font-weight="900" fill="#ffd08a" text-anchor="middle">D9</text>
+<text x="1493" y="880" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">손목 상하</text>
+<text x="1493" y="902" font-size="12" font-weight="400" fill="#c8ccd2" text-anchor="middle">MG996R</text>
+<rect x="1603" y="796" width="40" height="12" rx="2" fill="#111" stroke="none" stroke-width="1"/>
+<rect x="1583" y="830" width="80" height="95" rx="8" fill="#2f3338" stroke="#1a1c1f" stroke-width="1.5"/>
+<text x="1623" y="856" font-size="19" font-weight="900" fill="#ffd08a" text-anchor="middle">D10</text>
+<text x="1623" y="880" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">손목 회전</text>
+<text x="1623" y="902" font-size="12" font-weight="400" fill="#c8ccd2" text-anchor="middle">MG996R</text>
+<rect x="1733" y="796" width="40" height="12" rx="2" fill="#111" stroke="none" stroke-width="1"/>
+<rect x="1713" y="830" width="80" height="95" rx="8" fill="#2f3338" stroke="#1a1c1f" stroke-width="1.5"/>
+<text x="1753" y="856" font-size="19" font-weight="900" fill="#ffd08a" text-anchor="middle">D11</text>
+<text x="1753" y="880" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">그리퍼</text>
+<text x="1753" y="902" font-size="12" font-weight="400" fill="#c8ccd2" text-anchor="middle">MG996R</text>
+<circle cx="901" cy="792" r="13" fill="#6a3fb5" stroke="none" stroke-width="1"/>
+<text x="901" y="798" font-size="16" font-weight="900" fill="#fff" text-anchor="middle">①</text>
+<text x="815" y="947" font-size="13" font-weight="700" fill="#5f6670" text-anchor="start">서보 6개 (로봇팔)</text>
+<rect x="30" y="1132" width="620" height="368" rx="12" fill="#f6f7f9" stroke="#d0d4da" stroke-width="1.5"/>
+<text x="50" y="1166" font-size="19" font-weight="800" fill="#1d1d1f" text-anchor="start">① 서보 연장선 개조 (6개 모두 똑같이)</text>
+<rect x="60" y="1220" width="36" height="62" rx="3" fill="#111" stroke="none" stroke-width="1"/>
+<text x="78" y="1304" font-size="13" font-weight="800" fill="#1d1d1f" text-anchor="middle">쉴드 쪽</text>
+<text x="78" y="1321" font-size="11" font-weight="400" fill="#5f6670" text-anchor="middle">(S·V·G에 꽂음)</text>
+<polyline points="96,1232 250,1232" fill="none" stroke="#d62828" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="96,1270 250,1270" fill="none" stroke="#8b5a2b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="246" y="1224" width="34" height="16" rx="6" fill="#9aa0a6" stroke="none" stroke-width="1"/>
+<rect x="246" y="1262" width="34" height="16" rx="6" fill="#9aa0a6" stroke="none" stroke-width="1"/>
+<text x="250" y="1216" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">끝을 절연 (수축튜브)</text>
+<polyline points="96,1251 520,1251" fill="none" stroke="#f28c00" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="432" y="1298" font-size="12" font-weight="800" fill="#f28c00" text-anchor="middle">주황(신호)은 자르지 않음</text>
+<polyline points="520,1232 322,1232 322,1198" fill="none" stroke="#d62828" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="520,1270 322,1270 322,1324" fill="none" stroke="#8b5a2b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M314,1202 L322,1188 L330,1202 Z" fill="#d62828"/>
+<path d="M314,1320 L322,1334 L330,1320 Z" fill="#8b5a2b"/>
+<text x="334" y="1202" font-size="13" font-weight="800" fill="#d62828" text-anchor="start">+ 단자대로</text>
+<text x="334" y="1332" font-size="13" font-weight="800" fill="#8b5a2b" text-anchor="start">− 단자대로</text>
+<path d="M300,1226 L300,1278" stroke="#999" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="256" y="1298" font-size="11" font-weight="700" fill="#5f6670" text-anchor="middle">여기서 자름 →</text>
+<rect x="520" y="1220" width="36" height="62" rx="3" fill="#111" stroke="none" stroke-width="1"/>
+<text x="538" y="1304" font-size="13" font-weight="800" fill="#1d1d1f" text-anchor="middle">서보 쪽</text>
+<text x="538" y="1321" font-size="11" font-weight="400" fill="#5f6670" text-anchor="middle">(서보를 꽂음)</text>
+<polyline points="556,1232 582,1232" fill="none" stroke="#d62828" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="556,1251 582,1251" fill="none" stroke="#f28c00" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="556,1270 582,1270" fill="none" stroke="#8b5a2b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="580" y="1216" width="56" height="70" rx="6" fill="#2f3338" stroke="none" stroke-width="1"/>
+<text x="608" y="1256" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">서보</text>
+<text x="50" y="1384" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 빨강과 갈색만 가운데를 자르고, 주황은 그대로 둡니다.</text>
+<text x="50" y="1407" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 서보 쪽 빨강 → + 단자대,  서보 쪽 갈색 → − 단자대.</text>
+<text x="50" y="1430" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 쉴드 쪽 빨강·갈색 끝은 수축튜브로 막아 합선을 막습니다.</text>
+<text x="50" y="1453" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 단자대까지 길이가 모자라면 같은 색 선을 이어 붙이고 수축튜브.</text>
+<text x="50" y="1476" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 쉴드에 꽂을 때 주황이 S 칸으로 가게 (쉴드 인쇄 확인).</text>
+<rect x="670" y="1132" width="660" height="368" rx="12" fill="#f6f7f9" stroke="#d0d4da" stroke-width="1.5"/>
+<text x="690" y="1166" font-size="19" font-weight="800" fill="#1d1d1f" text-anchor="start">② 단자대 칸 배정 (추천)</text>
+<rect x="690" y="1186" width="620" height="24" rx="4" fill="#e3e6ea" stroke="none" stroke-width="1"/>
+<text x="715" y="1203" font-size="13" font-weight="800" fill="#1d1d1f" text-anchor="middle">칸</text>
+<text x="752" y="1203" font-size="13" font-weight="800" fill="#d62828" text-anchor="start">+ 단자대 (빨간 테이프)</text>
+<text x="1037" y="1203" font-size="13" font-weight="800" fill="#202124" text-anchor="start">− 단자대 (검정 테이프)</text>
+<rect x="690" y="1210" width="620" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="715" y="1225" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">1</text>
+<text x="752" y="1225" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">SMPS ⑦ +V  (빨강 굵은 선)</text>
+<text x="1037" y="1225" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">SMPS ④ −V  (검정 굵은 선)</text>
+<text x="715" y="1245" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">2</text>
+<text x="752" y="1245" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">SMPS ⑥ +V  (빨강 굵은 선)</text>
+<text x="1037" y="1245" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">SMPS ⑤ −V  (검정 굵은 선)</text>
+<rect x="690" y="1250" width="620" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="715" y="1265" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">3</text>
+<text x="752" y="1265" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">커패시터 긴 다리 (+)</text>
+<text x="1037" y="1265" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">커패시터 흰 띠 쪽 다리 (−)</text>
+<text x="715" y="1285" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">4</text>
+<text x="752" y="1285" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D3 베이스 회전 · 빨강</text>
+<text x="1037" y="1285" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D3 베이스 회전 · 갈색</text>
+<rect x="690" y="1290" width="620" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="715" y="1305" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">5</text>
+<text x="752" y="1305" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D5 어깨 · 빨강</text>
+<text x="1037" y="1305" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D5 어깨 · 갈색</text>
+<text x="715" y="1325" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">6</text>
+<text x="752" y="1325" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D6 팔꿈치 · 빨강</text>
+<text x="1037" y="1325" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D6 팔꿈치 · 갈색</text>
+<rect x="690" y="1330" width="620" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="715" y="1345" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">7</text>
+<text x="752" y="1345" font-size="12" font-weight="400" fill="#5f6670" text-anchor="start">—</text>
+<text x="1037" y="1345" font-size="12" font-weight="400" fill="#5f6670" text-anchor="start">—</text>
+<text x="715" y="1365" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">8</text>
+<text x="752" y="1365" font-size="12" font-weight="400" fill="#5f6670" text-anchor="start">—</text>
+<text x="1037" y="1365" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">쉴드 G핀 (공통 접지선)</text>
+<rect x="690" y="1370" width="620" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="715" y="1385" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">9</text>
+<text x="752" y="1385" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D9 손목 상하 · 빨강</text>
+<text x="1037" y="1385" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D9 손목 상하 · 갈색</text>
+<text x="715" y="1405" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">10</text>
+<text x="752" y="1405" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D10 손목 회전 · 빨강</text>
+<text x="1037" y="1405" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D10 손목 회전 · 갈색</text>
+<rect x="690" y="1410" width="620" height="20" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<text x="715" y="1425" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">11</text>
+<text x="752" y="1425" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D11 그리퍼 · 빨강</text>
+<text x="1037" y="1425" font-size="12" font-weight="600" fill="#1d1d1f" text-anchor="start">D11 그리퍼 · 갈색</text>
+<text x="715" y="1445" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">12</text>
+<text x="752" y="1445" font-size="12" font-weight="400" fill="#5f6670" text-anchor="start">예비</text>
+<text x="1037" y="1445" font-size="12" font-weight="400" fill="#5f6670" text-anchor="start">예비</text>
+<line x1="740" y1="1186" x2="740" y2="1450" stroke="#d0d4da" stroke-width="1"/>
+<line x1="1025" y1="1186" x2="1025" y2="1450" stroke="#d0d4da" stroke-width="1"/>
+<text x="690" y="1472" font-size="12" font-weight="400" fill="#5f6670" text-anchor="start">• 칸 번호는 추천이에요. 쇼트바가 있으면 같은 단자대 안에서는 어느 칸이든 같아요.</text>
+<text x="690" y="1491" font-size="12" font-weight="400" fill="#5f6670" text-anchor="start">• 두 단자대는 나란히 붙여 고정하고, 커패시터 다리는 짧게 연결하세요.</text>
+<rect x="1350" y="1132" width="620" height="368" rx="12" fill="#f6f7f9" stroke="#d0d4da" stroke-width="1.5"/>
+<text x="1370" y="1166" font-size="19" font-weight="800" fill="#1d1d1f" text-anchor="start">③ 부스용 추가 (선택): 퓨즈 + 비상정지 버튼</text>
+<rect x="1370" y="1188" width="70" height="90" rx="6" fill="#c9ced6" stroke="#8a919c" stroke-width="1.5"/>
+<text x="1405" y="1296" font-size="12" font-weight="800" fill="#1d1d1f" text-anchor="middle">SMPS</text>
+<polyline points="1425,1212 1452,1212 1452,1252 1425,1252" fill="none" stroke="#d62828" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1452,1232 1510,1232" fill="none" stroke="#d62828" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1425" cy="1212" r="9" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1419" y1="1212" x2="1431" y2="1212" stroke="#6b7078" stroke-width="2"/>
+<circle cx="1425" cy="1252" r="9" fill="#d9dce1" stroke="#6b7078" stroke-width="1.5"/>
+<line x1="1419" y1="1252" x2="1431" y2="1252" stroke="#6b7078" stroke-width="2"/>
+<text x="1410" y="1217" font-size="13" font-weight="800" fill="#d62828" text-anchor="end">⑦</text>
+<text x="1410" y="1257" font-size="13" font-weight="800" fill="#d62828" text-anchor="end">⑥</text>
+<rect x="1510" y="1220" width="80" height="24" rx="4" fill="#f5f5f5" stroke="#888" stroke-width="1.5"/>
+<rect x="1535" y="1224" width="30" height="16" rx="2" fill="#4aa3df" stroke="none" stroke-width="1"/>
+<text x="1550" y="1266" font-size="13" font-weight="800" fill="#1d1d1f" text-anchor="middle">퓨즈 15A</text>
+<polyline points="1590,1232 1652,1232" fill="none" stroke="#d62828" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1652" y="1204" width="56" height="56" rx="6" fill="#f2c200" stroke="none" stroke-width="1"/>
+<circle cx="1680" cy="1232" r="21" fill="#e53935" stroke="#a11" stroke-width="2"/>
+<text x="1680" y="1280" font-size="13" font-weight="800" fill="#1d1d1f" text-anchor="middle">비상정지 (NC)</text>
+<polyline points="1708,1232 1790,1232" fill="none" stroke="#d62828" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1790" y="1218" width="160" height="28" rx="5" fill="#3b3f45" stroke="none" stroke-width="1"/>
+<text x="1870" y="1237" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">+ 단자대 1번</text>
+<text x="1370" y="1330" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• +V 단자 두 개(⑥⑦)를 짧은 빨간 선으로 묶고, 한 가닥만 퓨즈 쪽으로.</text>
+<text x="1370" y="1354" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">   이때 + 단자대 2번은 비워 둡니다. −V 쪽은 그림 그대로.</text>
+<text x="1370" y="1378" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 비상정지 버튼은 &#x27;누르면 끊기는&#x27; NC 접점, 10A 이상.</text>
+<text x="1370" y="1402" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 누르면 서보 힘이 바로 빠져서 팔이 처질 수 있어요.</text>
+<text x="1370" y="1426" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 버튼을 풀면 팔이 원래 자세로 확 돌아가요. 손을 치우고 푸세요.</text>
+<text x="1370" y="1450" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">• 퓨즈: 차량용 블레이드 퓨즈 홀더 + 15A 퓨즈.</text>
+<rect x="30" y="1520" width="620" height="280" rx="12" fill="#f6f7f9" stroke="#d0d4da" stroke-width="1.5"/>
+<text x="50" y="1554" font-size="19" font-weight="800" fill="#1d1d1f" text-anchor="start">켜고 끄는 순서</text>
+<text x="50" y="1590" font-size="15" font-weight="800" fill="#1d1d1f" text-anchor="start">켤 때</text>
+<text x="50" y="1618" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="start">  ① 노트북과 아두이노를 USB로 연결하고 프로그램 실행</text>
+<text x="50" y="1646" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="start">  ② 멀티탭 스위치 ON  (SMPS → 서보 전원)</text>
+<text x="50" y="1674" font-size="15" font-weight="800" fill="#1d1d1f" text-anchor="start">끌 때 (반대로)</text>
+<text x="50" y="1702" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="start">  ① 멀티탭 스위치 OFF</text>
+<text x="50" y="1730" font-size="15" font-weight="400" fill="#1d1d1f" text-anchor="start">  ② 프로그램 종료 → USB 분리</text>
+<text x="50" y="1758" font-size="15" font-weight="400" fill="#5f6670" text-anchor="start">신호가 먼저 나와 있어야 서보 전원이 들어올 때 팔이 튀지 않아요.</text>
+<rect x="670" y="1520" width="660" height="280" rx="12" fill="#f6f7f9" stroke="#d0d4da" stroke-width="1.5"/>
+<text x="690" y="1554" font-size="19" font-weight="800" fill="#1d1d1f" text-anchor="start">서보 꽂기 전에 한 번 (멀티미터)</text>
+<text x="690" y="1590" font-size="14" font-weight="700" fill="#1d1d1f" text-anchor="start">1. 전원 끈 채로, 통전(삐) 모드: + 단자대 ↔ − 단자대</text>
+<text x="690" y="1618" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">   계속 울리면 합선 → 찾아서 고치기 (처음 잠깐 울리는 건 커패시터라 괜찮음)</text>
+<text x="690" y="1646" font-size="14" font-weight="700" fill="#1d1d1f" text-anchor="start">2. 서보를 연장선에서 뽑아 두고 멀티탭 ON, DC V 모드</text>
+<text x="690" y="1674" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">   빨강 리드 → + 단자대, 검정 리드 → − 단자대: 5.0V 근처면 정상</text>
+<text x="690" y="1702" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">   −5.0V처럼 마이너스가 나오면 +와 −가 바뀐 것 → 끄고 고치기</text>
+<text x="690" y="1730" font-size="14" font-weight="700" fill="#1d1d1f" text-anchor="start">3. (선택) V.ADJ를 절연 드라이버로 조금씩 돌려 5.5V까지</text>
+<text x="690" y="1758" font-size="14" font-weight="400" fill="#1d1d1f" text-anchor="start">   5.5V보다 높이지 않기. 다 되면 끄고 서보를 꽂기</text>
+<rect x="1350" y="1520" width="620" height="280" rx="12" fill="#f6f7f9" stroke="#d0d4da" stroke-width="1.5"/>
+<text x="1370" y="1554" font-size="19" font-weight="800" fill="#d62828" text-anchor="start">절대 하지 말 것</text>
+<text x="1372" y="1590" font-size="18" font-weight="900" fill="#d62828" text-anchor="start">×</text>
+<text x="1394" y="1590" font-size="14" font-weight="600" fill="#1d1d1f" text-anchor="start">SMPS +V를 아두이노 5V · 쉴드 V핀 · 쉴드 외부 전원 단자에 연결</text>
+<text x="1372" y="1621" font-size="18" font-weight="900" fill="#d62828" text-anchor="start">×</text>
+<text x="1394" y="1621" font-size="14" font-weight="600" fill="#1d1d1f" text-anchor="start">SEL 점퍼 꽂기</text>
+<text x="1372" y="1652" font-size="18" font-weight="900" fill="#d62828" text-anchor="start">×</text>
+<text x="1394" y="1652" font-size="14" font-weight="600" fill="#1d1d1f" text-anchor="start">쉴드 0, 1번 칸에 서보 꽂기</text>
+<text x="1372" y="1683" font-size="18" font-weight="900" fill="#d62828" text-anchor="start">×</text>
+<text x="1394" y="1683" font-size="14" font-weight="600" fill="#1d1d1f" text-anchor="start">전원 켠 채로 선 꽂기 · 빼기</text>
+<text x="1372" y="1714" font-size="18" font-weight="900" fill="#d62828" text-anchor="start">×</text>
+<text x="1394" y="1714" font-size="14" font-weight="600" fill="#1d1d1f" text-anchor="start">220V 단자 커버를 열어 둔 채로 켜기</text>
+<text x="1372" y="1745" font-size="18" font-weight="900" fill="#d62828" text-anchor="start">×</text>
+<text x="1394" y="1745" font-size="14" font-weight="600" fill="#1d1d1f" text-anchor="start">공통 접지선 (− 단자대 ↔ 쉴드 G) 빼먹기 → 서보가 제멋대로 움직임</text>
+<text x="30" y="1828" font-size="13" font-weight="400" fill="#5f6670" text-anchor="start">※ SMPS 단자 번호 ①~⑦은 LRS-100 자료 기준이에요. 받은 제품의 라벨과 다르면 라벨을 따르세요.   ※ 쉴드의 S·V·G 순서도 쉴드에 인쇄된 글자를 따르세요.</text>
+</svg>

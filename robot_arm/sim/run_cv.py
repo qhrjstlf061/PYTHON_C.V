@@ -8,7 +8,8 @@
   손 좌우            : 로봇이 좌우로 돎
   손 위아래          : 그리퍼 높이
   손 앞뒤            : 카메라 쪽으로 손을 내밀면 멀리 뻗음 (손이 크게 보이는 정도로 판단)
-  엄지 끝 + 검지 끝  : 붙이면 그리퍼 닫기, 떼면 열기
+  주먹 쥐기          : 쥐면 그리퍼 닫기, 손을 펴면 열기
+                       (G 키로 "엄지 끝 + 검지 끝 붙이기"로 바꿀 수 있음)
   그리퍼는 항상 수평으로 자동 유지됩니다.
 
 처음 손이 보이면 0.5초 정도 손을 가만히 두세요. 그때 손 크기가 "탑까지의 거리"로 맞춰집니다.
@@ -17,6 +18,7 @@
   C       : 지금 손 거리로 다시 맞추기
   Space   : 조종 멈춤 / 다시 시작 (로봇은 그 자리에 멈춰 있음)
   M       : 좌우 거울 모드 켜기 / 끄기
+  G       : 그리퍼 조종 바꾸기 (주먹 쥐기 <-> 엄지-검지 집기)
   H       : 멈추고 대기 자세로    B : 블록 다시 놓기    Q / Esc : 종료
 
 실행 (robot_arm 폴더에서)
@@ -85,6 +87,8 @@ def run(args):
     arm.reset(tele.solve())
     arm.reset_blocks()
     mapper = HandMapper()
+    if args.grip:
+        mapper.grip_mode = args.grip
     src = make_source(args)
     fake = args.source == "fake"
     realtime = not (fake and args.headless)
@@ -143,6 +147,8 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
                     mapper.recalibrate()
                 elif k == "m" and not fake:
                     src.mirror = not src.mirror
+                elif k == "g":
+                    mapper.toggle_grip_mode()
                 elif k == "h":
                     paused = True
                     mapper.home()
@@ -180,6 +186,8 @@ def main():
                     help="fake = 웹캠 없이 가짜 손으로 시험")
     ap.add_argument("--layers", type=int, default=3, help="가짜 손이 쌓을 층수")
     ap.add_argument("--no-mirror", action="store_true", help="거울 모드 끄기")
+    ap.add_argument("--grip", choices=["fist", "pinch"], default=None,
+                    help="그리퍼 조종: fist 주먹 쥐기 / pinch 엄지-검지 집기 (기본은 config.py)")
     ap.add_argument("--headless", action="store_true", help="화면 없이 실행 (가짜 손 시험용)")
     args = ap.parse_args()
     run(args)

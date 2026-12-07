@@ -11,6 +11,7 @@ const EDGE_M = 0.005;   // 손이 가리키는 곳이 갈 수 있는 곳에서 �
 
 export const PALM = [0, 5, 9, 13, 17];
 export const THUMB_TIP = 4, INDEX_TIP = 8;
+export const FINGER_TIPS = [8, 12, 16, 20];   // 검지, 중지, 약지, 새끼 끝
 export const HAND_CONNECTIONS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8],
   [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16],
   [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
@@ -69,6 +70,7 @@ export class HandMapper {
     this.fS = new OneEuro(C.CV_FILTER_SIZE);
     this.reach = new Workspace(HORIZONTAL);    // 그리퍼 수평으로 갈 수 있는 영역
     this.rGain = C.CV_R_GAIN;                  // 거리 감도: 손 크기가 1배 커질 때 더 뻗는 거리 (m)
+    this.gripMode = C.CV_GRIP_MODE;            // "fist" 주먹 / "pinch" 엄지-검지 집기
     this.size0 = null;
     this.calib = [];
     this.cur = toCyl(...C.HOME_TARGET);        // 지금 로봇에 주는 목표 (회전, 거리, 높이)
@@ -78,21 +80,43 @@ export class HandMapper {
     this.edge = false;
     this.tLast = null;
     this.pinchM = null;
+    this.openness = null;
+    this.holding = false;                      // 손 모양이 바뀌는 중이라 목표를 멈춰 둔 상태
+    this.holdStart = null;
+    this.holdUntil = null;
+    this.sizeOff = 0;                          // 손 모양이 바뀐 뒤 맞춘 손 크기 보정
+    this.holdSizes = [];
+    this.rawR = this.want[1];                  // 갈 수 있는 곳으로 옮기기 전의 거리
   }
 
-  recalibrate() { this.size0 = null; this.calib = []; }
+  recalibrate() { this.size0 = null; this.calib = []; this.sizeOff = 0; }
   get calibrating() { return this.size0 === null; }
   get calibProgress() { return Math.min(1, this.calib.length / C.CV_CALIB_FRAMES); }
+  toggleGripMode() { this.gripMode = this.gripMode === "fist" ? "pinch" : "fist"; }
 
-  // 새 카메라 프레임마다. obs = {u, v, size, pinchM} 또는 null(손 없음)
+  // [값, 닫기 기준, 열기 기준]: 값이 닫기 기준보다 작으면 닫고 열기 기준보다 크면 엶
+  gripSignal(obs) {
+    if (this.gripMode === "fist" && obs.openness != null) return [obs.openness, C.CV_FIST_CLOSE, C.CV_FIST_OPEN];
+    return [obs.pinchM, C.CV_PINCH_CLOSE_M, C.CV_PINCH_OPEN_M];
+  }
+
+  // 새 카메라 프레임마다. obs = {u, v, size, pinchM, openness} 또는 null(손 없음)
   update(obs, t) {
     if (!obs) { this.seen = false; return; }
     const gone = this.tLast === null ? null : t - this.tLast;
-    if (gone === null || gone > C.CV_LOST_RESET_S) [this.fU, this.fV, this.fS].forEach((f) => f.reset());
+    if (gone === null || gone > C.CV_LOST_RESET_S) {
+      [this.fU, this.fV, this.fS].forEach((f) => f.reset());
+      this.sizeOff = 0;
+      this.holdStart = this.holdUntil = null;
+      this.holding = false;
+    } else {
+      this.sizeOff *= Math.exp(-gone / C.CV_SIZE_ANCHOR_TAU_S);
+    }
     if (gone !== null && gone > C.CV_RECALIB_LOST_S) this.recalibrate();   // 다음 사람일 수 있음
     this.tLast = t;
     this.seen = true;
     this.pinchM = obs.pinchM;
+    this.openness = obs.openness ?? null;
 
     if (this.size0 === null) {
       this.calib.push(obs.size);
@@ -103,20 +127,41 @@ export class HandMapper {
     }
     const u = this.fU.filter(obs.u, t);
     const v = this.fV.filter(obs.v, t);
+    const sRaw = this.size0 === null ? null : obs.size / this.size0;
+    let s = sRaw === null ? null : this.fS.filter(sRaw, t);
+
+    // 잡기 / 놓기 (중간 값에서는 이전 상태 유지)
+    const [x, closeAt, openAt] = this.gripSignal(obs);
+    if (this.grip < 0.5 && x < closeAt) { this.grip = 1; this.holdUntil = t + C.CV_GRIP_HOLD_S; }
+    else if (this.grip > 0.5 && x > openAt) { this.grip = 0; this.holdUntil = t + C.CV_GRIP_HOLD_S; }
+
+    // 손 모양이 바뀌는 중(중간 값)이거나 막 바뀌었으면 목표를 멈춰 둠
+    const changing = (closeAt <= x && x <= openAt) || (this.holdUntil !== null && t < this.holdUntil);
+    if (!changing) this.holdStart = null;
+    else if (this.holdStart === null) this.holdStart = t;
+    const wasHolding = this.holding;
+    this.holding = changing && t - this.holdStart <= C.CV_GRIP_HOLD_MAX_S;
+    if (this.holding) {
+      if (sRaw !== null) this.holdSizes.push(sRaw);
+      return;
+    }
+    if (wasHolding && sRaw !== null && this.holdSizes.length) {
+      // 손 모양이 바뀌어 손 크기가 달라 보여도 멈췄던 거리에서 이어지게 (필터도 새로 시작)
+      this.fS.reset();
+      s = this.fS.filter(median(this.holdSizes.slice(-4)), t);
+      this.sizeOff = 1 + (this.rawR - C.CV_R_MID) / this.rGain - s;
+    }
+    this.holdSizes = [];
+
     const yaw = rad(map(u, C.CV_U_RANGE, C.CV_YAW_RANGE_DEG));
     const z = map(v, C.CV_V_RANGE, C.CV_Z_RANGE);
     let r;
-    if (this.size0 === null) r = this.want[1];                 // 기준 크기를 정하는 동안은 거리 유지
-    else {
-      const s = this.fS.filter(obs.size / this.size0, t);
-      r = clamp(C.CV_R_MID + this.rGain * (s - 1), C.CV_R_RANGE[0], C.CV_R_RANGE[1]);
-    }
+    if (s === null) r = this.want[1];                          // 기준 크기를 정하는 동안은 거리 유지
+    else r = clamp(C.CV_R_MID + this.rGain * (s + this.sizeOff - 1), C.CV_R_RANGE[0], C.CV_R_RANGE[1]);
+    this.rawR = r;
     const [r2, z2, moved] = this.reach.nearest(r, z);          // 갈 수 없는 곳이면 가장 가까운 곳으로
     this.edge = moved && Math.hypot(r2 - r, z2 - z) > EDGE_M;
     this.want = [yaw, r2, z2];
-
-    if (this.grip < 0.5 && obs.pinchM < C.CV_PINCH_CLOSE_M) this.grip = 1;
-    else if (this.grip > 0.5 && obs.pinchM > C.CV_PINCH_OPEN_M) this.grip = 0;
   }
 
   // 제어 주기마다: 목표를 손이 가리키는 위치 쪽으로 속도 제한을 두고 옮김
@@ -133,6 +178,7 @@ export class HandMapper {
 
   home() {
     this.want = toCyl(...C.HOME_TARGET);
+    this.rawR = this.want[1];
     this.edge = false;
   }
 }
@@ -159,6 +205,9 @@ export class FakeHand {
   static SIZE0 = 0.12;
   static OPEN_M = 0.07;
   static PINCH_M = 0.015;
+  static OPEN_RATIO = 1.75;  // 손 펴짐: 편 손
+  static FIST_RATIO = 0.85;  //          주먹
+  static NOISE_OPEN = 0.03;
 
   constructor(layers, seed = 0, gain = C.CV_R_GAIN) {
     const F = FakeHand;
@@ -220,9 +269,11 @@ export class FakeHand {
       const [yaw, r, z, pinch] = this.pose(tObs - F.LATENCY);
       const [u, v, size] = handFor(yaw, r, z, F.SIZE0, this.gain);
       const g = this.gauss;
+      const f = (pinch - F.PINCH_M) / (F.OPEN_M - F.PINCH_M);     // 0 = 쥠, 1 = 폄
+      const openness = F.FIST_RATIO + f * (F.OPEN_RATIO - F.FIST_RATIO) + g(0, F.NOISE_OPEN);
       this.latest = {
         seq: k, t: tObs,
-        obs: { u: u + g(0, F.NOISE_UV), v: v + g(0, F.NOISE_UV), size: size * (1 + g(0, F.NOISE_SIZE)), pinchM: pinch, points: null },
+        obs: { u: u + g(0, F.NOISE_UV), v: v + g(0, F.NOISE_UV), size: size * (1 + g(0, F.NOISE_SIZE)), pinchM: pinch, openness, points: null },
       };
       this.ended = t > this.duration;
     }
@@ -239,9 +290,12 @@ export function obsFromLandmarks(landmarks, world, w, h, mirror) {
   u /= PALM.length; v /= PALM.length;
   const dist = (a, b) => Math.hypot(pts[a][0] - pts[b][0], ((pts[a][1] - pts[b][1]) * h) / w);
   const size = 0.5 * (dist(0, 9) + dist(5, 17));
-  const a = world[THUMB_TIP], b = world[INDEX_TIP];
-  const pinchM = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-  return { u, v, size, pinchM, points: pts };
+  const d3 = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+  const pinchM = d3(world[THUMB_TIP], world[INDEX_TIP]);
+  // 손 펴짐: 네 손가락 끝~손목 거리의 평균 / 손바닥 길이 (편 손 약 1.75, 주먹 약 0.8)
+  const palm = Math.max(d3(world[9], world[0]), 1e-6);
+  const openness = FINGER_TIPS.reduce((acc, k) => acc + d3(world[k], world[0]), 0) / FINGER_TIPS.length / palm;
+  return { u, v, size, pinchM, openness, points: pts };
 }
 
 export const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";

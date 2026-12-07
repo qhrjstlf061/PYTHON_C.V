@@ -5,6 +5,8 @@ HandObs (한 프레임의 손 관측값)
   size    : 손바닥 크기 (화면 폭 대비). 카메라에 가까울수록 커짐 -> 앞뒤 거리 추정에 사용
   pinch_m : 엄지 끝과 검지 끝 사이의 실제 거리 (m, MediaPipe의 손 3D 좌표 기준)
             화면에서 잰 거리와 달리 손 각도나 카메라 거리에 덜 민감함
+  openness: 손 펴짐. 네 손가락 끝~손목 거리의 평균 / 손바닥 길이(손목~가운데 손가락 뿌리), 3D 좌표 기준
+            편 손 약 1.75, 주먹 약 0.8 (MediaPipe 예제 사진으로 잰 값)
   points  : 21개 관절의 화면 위치 (그림 그리기용)
 
 손바닥 중심과 크기는 손목과 손가락 뿌리 관절(손바닥 관절)만 써서 계산합니다.
@@ -25,6 +27,7 @@ MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", 
 
 PALM = (0, 5, 9, 13, 17)          # 손목 + 네 손가락 뿌리
 THUMB_TIP, INDEX_TIP = 4, 8
+FINGER_TIPS = (8, 12, 16, 20)     # 검지, 중지, 약지, 새끼 끝
 HAND_CONNECTIONS = ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8),
                     (5, 9), (9, 10), (10, 11), (11, 12), (9, 13), (13, 14), (14, 15), (15, 16),
                     (13, 17), (17, 18), (18, 19), (19, 20), (0, 17))
@@ -37,6 +40,7 @@ class HandObs:
     size: float
     pinch_m: float
     points: np.ndarray = None     # (21, 2), 화면 정규화 좌표. 가짜 손이면 None
+    openness: float = None
 
 
 def ensure_model(path=MODEL_PATH):
@@ -95,7 +99,9 @@ class HandTracker:
 
         size = 0.5 * (dist(0, 9) + dist(5, 17))
         pinch = float(np.linalg.norm(world[THUMB_TIP] - world[INDEX_TIP]))
-        return HandObs(float(u), float(v), size, pinch, pts)
+        palm = max(float(np.linalg.norm(world[9] - world[0])), 1e-6)
+        openness = float(np.mean([np.linalg.norm(world[k] - world[0]) for k in FINGER_TIPS])) / palm
+        return HandObs(float(u), float(v), size, pinch, pts, openness)
 
     def close(self):
         if self._lm is not None:

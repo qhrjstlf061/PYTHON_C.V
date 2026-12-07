@@ -6,9 +6,10 @@
 //   ?fake=3        가짜 손으로 3층 쌓기 데모 (1~5)
 //   &fast=1        가짜 손을 실제 시간보다 빠르게 (자동 시험용)
 //   &sens=0|1|2    거리 감도 보통 / 높게 / 최고
+//   &grip=fist|pinch  그리퍼 조종: 주먹 쥐기 / 엄지-검지 집기
 import load from "mujoco";
 import { C, setConfig, Teleop } from "./robot.js";
-import { HandMapper, FakeHand, HandTracker, HAND_CONNECTIONS, THUMB_TIP, INDEX_TIP } from "./hand.js";
+import { HandMapper, FakeHand, HandTracker, HAND_CONNECTIONS, THUMB_TIP, INDEX_TIP, FINGER_TIPS } from "./hand.js";
 import { SimArm, DT_CTRL } from "./sim.js";
 import { View } from "./view.js";
 
@@ -41,6 +42,7 @@ async function boot() {
   arm.resetBlocks();
   mapper = new HandMapper();
   applySens();
+  applyGripMode();
   view = new View($("three"), arm);
   buildReachBar();
   onResize();
@@ -105,6 +107,30 @@ if (params.get("sens") !== null && SENS[+params.get("sens")]) sensIdx = +params.
 function applySens() {
   if (mapper) mapper.rGain = C.CV_R_GAIN * SENS[sensIdx][1];
   $("bSens").textContent = `감도 ${SENS[sensIdx][0]}`;
+}
+
+// ---------------------------------------------------------------- 그리퍼 조종 방식 (주먹 / 집기)
+const GRIP_TEXT = {
+  fist: { button: "주먹 잡기", key: "주먹 쥐기", how: "쥐면 잡고, 손을 펴면 놓아요" },
+  pinch: { button: "집게 잡기", key: "엄지+검지", how: "붙이면 잡고, 떼면 놓아요" },
+};
+let gripMode = null;
+try { gripMode = localStorage.getItem("gripMode"); } catch (e) { /* 무시 */ }
+if (["fist", "pinch"].includes(params.get("grip"))) gripMode = params.get("grip");
+
+function applyGripMode() {
+  if (!["fist", "pinch"].includes(gripMode)) gripMode = C.CV_GRIP_MODE;
+  if (mapper) mapper.gripMode = gripMode;
+  const t = GRIP_TEXT[gripMode];
+  $("bGrip").textContent = t.button;
+  $("gripKey").textContent = t.key;
+  $("gripHow").textContent = t.how;
+}
+
+function toggleGripMode() {
+  gripMode = gripMode === "fist" ? "pinch" : "fist";
+  try { localStorage.setItem("gripMode", gripMode); } catch (e) { /* 무시 */ }
+  applyGripMode();
 }
 
 function cycleSens() {
@@ -233,8 +259,12 @@ function drawHud() {
   else put("sHand", `${fakeTag}손 인식 중`, "big green");
 
   const closed = mapper.grip > 0.5;
-  const pinch = mapper.pinchM !== null ? ` · 집기 ${(mapper.pinchM * 100).toFixed(1)}cm` : "";
-  put("sGrip", `그리퍼 ${closed ? "닫힘" : "열림"}${pinch}`, closed ? "orange" : "");
+  let val = "";
+  if (mapper.gripMode === "fist" && mapper.openness !== null) {
+    const pct = Math.round(100 * Math.min(1, Math.max(0, (mapper.openness - 0.8) / (1.75 - 0.8))));
+    val = ` · 손 ${pct}% 펴짐`;
+  } else if (mapper.pinchM !== null) val = ` · 집기 ${(mapper.pinchM * 100).toFixed(1)}cm`;
+  put("sGrip", `그리퍼 ${closed ? "닫힘" : "열림"}${val}`, closed ? "orange" : "");
   const [yaw, r, z] = mapper.cur;
   const sgn = yaw * 180 / Math.PI;
   put("sPose", `회전 ${sgn >= 0 ? "+" : ""}${sgn.toFixed(0)}° · 거리 ${(r * 100).toFixed(1)} · 높이 ${(z * 100).toFixed(1)}cm`, "dim");
@@ -317,9 +347,14 @@ function drawCam() {
     g.stroke();
     g.fillStyle = "#fff";
     for (const p of P) { g.beginPath(); g.arc(p[0], p[1], 3 * s, 0, 2 * Math.PI); g.fill(); }
-    g.strokeStyle = closed ? "#ff5a5a" : "#cfcfcf";
-    g.lineWidth = 4 * s;
-    g.beginPath(); g.moveTo(...P[THUMB_TIP]); g.lineTo(...P[INDEX_TIP]); g.stroke();
+    if (mapper.gripMode === "pinch") {                    // 집기: 엄지-검지 사이 선
+      g.strokeStyle = closed ? "#ff5a5a" : "#cfcfcf";
+      g.lineWidth = 4 * s;
+      g.beginPath(); g.moveTo(...P[THUMB_TIP]); g.lineTo(...P[INDEX_TIP]); g.stroke();
+    } else {                                              // 주먹: 손가락 끝 표시
+      g.fillStyle = closed ? "#ff5a5a" : "#cfcfcf";
+      for (const k of FINGER_TIPS) { g.beginPath(); g.arc(P[k][0], P[k][1], 6 * s, 0, 2 * Math.PI); g.fill(); }
+    }
   }
   g.strokeStyle = g.fillStyle = closed ? "#ff9a3c" : "#ffd23f";
   g.lineWidth = 2.5 * s;
@@ -344,6 +379,7 @@ $("bPause").onclick = () => actions.pause();
 $("bMirror").onclick = () => actions.mirror();
 $("bHome").onclick = () => actions.home();
 $("bBlocks").onclick = () => actions.blocks();
+$("bGrip").onclick = toggleGripMode;
 $("bFull").onclick = toggleFullscreen;
 $("bSens").onclick = cycleSens;
 if (!fsOk()) $("bFull").remove();             // 아이폰처럼 전체 화면을 못 하는 기기는 버튼 없음
@@ -355,6 +391,7 @@ window.addEventListener("keydown", (e) => {
   if (!state.ready) return;
   const k = { c: "calib", " ": "pause", m: "mirror", h: "home", b: "blocks" }[e.key.toLowerCase()];
   if (k) { e.preventDefault(); actions[k](); }
+  if (e.key.toLowerCase() === "g") toggleGripMode();
 });
 
 function onResize() {

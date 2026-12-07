@@ -135,10 +135,13 @@ class FakeHand:
     HAND_SPEED = 0.25     # 손 이동 속도 (m/s, 로봇 목표 기준)
     SIZE0 = 0.12          # 가짜 손의 기준 크기
     OPEN_M, PINCH_M = 0.07, 0.015
+    OPEN_RATIO, FIST_RATIO = 1.75, 0.85   # 손 펴짐: 편 손 / 주먹
+    NOISE_OPEN = 0.03
 
-    def __init__(self, layers, seed=0):
+    def __init__(self, layers, seed=0, gain=C.CV_R_GAIN):
         from sim import auto_stack          # 자동 쌓기와 같은 경로 사용
         self.rng = random.Random(seed)
+        self.gain = gain                    # 손 매핑과 같은 거리 감도로 손 크기를 만듦
         cur = to_cyl(*HOME_TARGET)
         pinch = self.OPEN_M
         t = 0.0
@@ -187,10 +190,13 @@ class FakeHand:
             self.seq = k
             t_obs = k / self.FPS
             yaw, r, z, pinch = self.pose(t_obs - self.LATENCY)
-            u, v, size = hand_for(yaw, r, z, self.SIZE0)
+            u, v, size = hand_for(yaw, r, z, self.SIZE0, self.gain)
             g = self.rng.gauss
+            f = (pinch - self.PINCH_M) / (self.OPEN_M - self.PINCH_M)     # 0 = 쥠, 1 = 폄
+            openness = self.FIST_RATIO + f * (self.OPEN_RATIO - self.FIST_RATIO)
             obs = HandObs(u + g(0, self.NOISE_UV), v + g(0, self.NOISE_UV),
-                          size * (1 + g(0, self.NOISE_SIZE)), pinch)
+                          size * (1 + g(0, self.NOISE_SIZE)), pinch,
+                          openness=openness + g(0, self.NOISE_OPEN))
             self.latest = (k, None, obs, t_obs)
             self.ended = t > self.duration
         return self.latest

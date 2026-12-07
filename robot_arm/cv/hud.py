@@ -12,7 +12,7 @@ from common import config as C
 from cv.hand_tracker import draw_hand
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
-KEYS_HELP = "C recalibrate   Space pause   M mirror   H home   B blocks   Q quit"
+KEYS_HELP = "C recalib  Space pause  M mirror  G fist/pinch  H home  B blocks  Q quit"
 
 WHITE = (235, 235, 235)
 GRAY = (170, 170, 170)
@@ -52,8 +52,12 @@ def _status_lines(mapper, tele, tower):
         lines.append((f"HAND: hold still... measuring {n}%", YELLOW))
     else:
         lines.append(("HAND: tracking", GREEN))
-    pinch = f"   pinch {mapper.pinch_m * 100:.1f} cm" if mapper.pinch_m is not None else ""
-    lines.append((("GRIP: CLOSED" if closed else "GRIP: open") + pinch, ORANGE if closed else WHITE))
+    if mapper.grip_mode == "fist":
+        val = f"   hand open {mapper.openness:.2f}" if mapper.openness is not None else ""
+    else:
+        val = f"   pinch {mapper.pinch_m * 100:.1f} cm" if mapper.pinch_m is not None else ""
+    state = "CLOSED" if closed else "open"
+    lines.append((f"GRIP ({mapper.grip_mode}): {state}{val}", ORANGE if closed else WHITE))
     lines.append((f"turn {math.degrees(yaw):+.0f} deg   reach {r * 100:.1f} cm   height {z * 100:.1f} cm", WHITE))
     if not tele.ok:
         lines.append((f"ARM: LIMIT ({tele.reason})", RED))

@@ -176,6 +176,12 @@ CV_R_RANGE = (0.16, 0.34)
 CV_CALIB_FRAMES = 15                  # 처음 손이 보이면 이만큼의 프레임으로 기준 손 크기를 정함
 CV_PINCH_CLOSE_M = 0.030              # 엄지-검지 끝이 3cm보다 가까우면 닫기
 CV_PINCH_OPEN_M = 0.050               # 5cm보다 멀어지면 열기 (사이 값은 이전 상태 유지)
+CV_GRIP_MODE = "fist"                 # 그리퍼 조종: "fist" 주먹 쥐면 닫기 / "pinch" 엄지-검지 붙이면 닫기 (G 키로 바꿈)
+CV_FIST_CLOSE = 1.10                  # 손 펴짐(손가락 끝~손목 거리 / 손바닥 길이)이 이보다 작으면 닫기 (주먹 약 0.8)
+CV_FIST_OPEN = 1.40                   # 이보다 크면 열기 (편 손 약 1.75, 사이 값은 이전 상태 유지)
+CV_GRIP_HOLD_S = 0.15                 # 잡기/놓기가 바뀐 뒤 이만큼 목표를 멈춰 둠 (손 모양이 바뀌는 동안 로봇이 움찔하지 않게)
+CV_GRIP_HOLD_MAX_S = 0.6              # 손을 반쯤 쥔 채로 있어도 이보다 오래 멈추지는 않음
+CV_SIZE_ANCHOR_TAU_S = 20.0           # 손 모양이 바뀔 때 맞춘 손 크기 보정이 서서히 사라지는 시간
 CV_FILTER_UV = dict(min_cutoff=1.0, beta=3.0)     # 떨림 필터 (One Euro)
 CV_FILTER_SIZE = dict(min_cutoff=0.6, beta=1.5)
 CV_RATE = dict(yaw=math.radians(240), r=0.40, z=0.50)   # 목표가 움직이는 최대 속도 (/s)

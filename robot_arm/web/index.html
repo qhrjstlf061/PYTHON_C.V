@@ -85,6 +85,7 @@
     padding: 0.571rem var(--gap) calc(0.571rem + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,0.45)); }
   #bar button { flex: 1 1 0; max-width: 8.571rem; min-width: 0; height: 3.143rem; padding: 0 0.286rem; font: inherit; font-size: 0.929rem;
     color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 0.714rem; }
+  @media (max-width: 480px) { #bar { gap: 0.25rem; } #bar button { font-size: 0.8rem; padding: 0 0.1rem; } }
   #bar button:active { background: rgba(77, 163, 255, 0.35); }
   #bar button.on { border-color: var(--yellow); color: var(--yellow); }
   #bar button:disabled { opacity: 0.4; }
@@ -158,6 +159,7 @@
   <button id="bMirror" title="M" class="on">거울</button>
   <button id="bHome" title="H">처음 자세</button>
   <button id="bBlocks" title="B">블록 다시</button>
+  <button id="bGrip" title="G: 주먹 쥐기 / 엄지-검지 집기">주먹 잡기</button>
   <button id="bFull" style="display:none">전체 화면</button>
 </div>
 
@@ -169,7 +171,7 @@
       <li><b>손 좌우</b>로봇이 좌우로 돌아요</li>
       <li><b>손 위아래</b>그리퍼 높이</li>
       <li><b>손 앞뒤</b>카메라 쪽으로 내밀면 멀리 뻗어요</li>
-      <li><b>엄지+검지</b>붙이면 잡고, 떼면 놓아요</li>
+      <li><b id="gripKey">주먹 쥐기</b><span id="gripHow">쥐면 잡고, 손을 펴면 놓아요</span></li>
     </ul>
     <p class="tip">폰이나 태블릿을 세워 두고 화면에서 30~60cm 떨어져 손을 움직이세요. 손이 처음 보이면 0.5초쯤 가만히 두세요 (그때 손 크기를 재요).
       3D 화면은 한 손가락으로 돌리고, 두 손가락으로 확대할 수 있어요.</p>

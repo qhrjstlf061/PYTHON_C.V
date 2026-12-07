@@ -89,6 +89,30 @@ macOS에서는 3D 화면이 뜨는 명령을 `python` 대신 `mjpython`으로 �
 
 조종 감도는 `common/config.py`의 `CV_` 값으로 바꿉니다 (예: `CV_R_GAIN` 앞뒤 감도, `CV_PINCH_CLOSE_M` 집기 거리).
 
+### 휴대폰으로 실행 (웹 버전, `web/`)
+
+설치 없이 휴대폰 브라우저에서 앞카메라로 손 조종을 할 수 있습니다.
+파이썬 버전과 같은 MuJoCo 물리(공식 웹 버전), 같은 로봇 모델, 같은 계산(역기구학, 펌웨어, 서보 흉내, 손 매핑)을 씁니다.
+
+카메라는 **https 주소**에서만 켜지므로 인터넷에 올려서 엽니다. 둘 중 하나를 고르세요.
+
+- **GitHub Pages** (이 저장소는 공개라서 무료로 됨)
+  1. GitHub 저장소 페이지 -> **Settings -> Pages**
+  2. Source: **Deploy from a branch**, Branch: 이 파일이 있는 브랜치, 폴더 **/(root)** -> Save
+  3. 1~2분 뒤 `https://<아이디>.github.io/<저장소 이름>/robot_arm/web/` 을 휴대폰으로 열기
+- **Netlify Drop**: https://app.netlify.com/drop 에 `web` 폴더를 끌어다 놓으면 바로 https 주소가 생깁니다
+  (로그인하지 않으면 잠시 뒤 사라지니, 계속 쓰려면 무료 가입 후 올리세요).
+
+PC에서 시험할 때는 `robot_arm/web` 폴더에서 `python -m http.server 8000` 후 http://localhost:8000 을 엽니다
+(`localhost`는 https가 아니어도 카메라가 켜집니다. 파일을 더블클릭해서 열면 안 됩니다).
+
+- **카메라 켜기**: 권한을 물으면 허용. 손이 처음 보이면 0.5초쯤 가만히 (손 크기 재기)
+- **가짜 손 데모**: 카메라 없이 자동으로 3층 쌓기를 보여 줌. 주소 뒤에 `?fake=5`를 붙이면 5층
+- 아래 버튼은 파이썬 키와 같음: 다시 맞춤(C), 멈춤(Space), 거울(M), 처음 자세(H), 블록 다시(B)
+- 3D 화면: 한 손가락으로 돌리기, 두 손가락으로 확대, 두 번 누르면 원래 시점
+- `common/config.py`를 고치면 `python web/export.py`를 다시 실행해서 `web/config.json`, `web/robot.xml`을 새로 만든 뒤 올리세요.
+- 처음 열 때 물리 엔진(약 6MB)과 손 인식 모델(약 25MB)을 인터넷에서 받습니다. 와이파이에서 여세요.
+
 ### 키보드 조종 (`run_keyboard.py`)
 
 키 입력은 **조종 패널(control) 창을 클릭한 상태**에서 하세요.
@@ -127,6 +151,11 @@ robot_arm/
 ├─ docs/
 │  ├─ wiring.png        배선도 (전원, 서보, 아두이노)
 │  └─ make_wiring.py    배선도 그리는 코드 (wiring.svg 생성)
+├─ web/                 휴대폰 웹 버전 (위 파이썬 코드를 자바스크립트로 옮김)
+│  ├─ index.html        화면
+│  ├─ js/               robot.js(계산), hand.js(손), sim.js(MuJoCo), view.js(3D), main.js
+│  ├─ export.py         config.py -> config.json, robot.xml 내보내기
+│  └─ config.json, robot.xml
 ├─ firmware/
 │  └─ servo_center/     서보 초기화(1500us) + 하나씩 움직여 보는 테스트 스케치
 └─ sim/                 시뮬레이션

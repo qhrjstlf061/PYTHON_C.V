@@ -1,0 +1,285 @@
+// 손 -> 로봇 목표 (파이썬 cv/ 폴더를 그대로 옮김)
+//   OneEuro      <- cv/filters.py
+//   HandMapper   <- cv/hand_mapping.py
+//   handFor      <- cv/hand_mapping.py hand_for
+//   FakeHand     <- cv/sources.py FakeHand (웹캠 없이 시험하는 가짜 손)
+//   HandTracker  <- cv/hand_tracker.py (MediaPipe 손 인식)
+
+import { C, rad, deg, clamp, HORIZONTAL, Workspace, toCyl } from "./robot.js";
+
+const EDGE_M = 0.005;   // 손이 가리키는 곳이 갈 수 있는 곳에서 이만큼 넘게 벗어나면 "가장자리" 표시
+
+export const PALM = [0, 5, 9, 13, 17];
+export const THUMB_TIP = 4, INDEX_TIP = 8;
+export const HAND_CONNECTIONS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8],
+  [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16],
+  [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+
+// ---------------------------------------------------------------- 떨림 줄이는 필터
+export class OneEuro {
+  constructor({ min_cutoff = 1.0, beta = 0.0, d_cutoff = 1.0 } = {}) {
+    this.minCutoff = min_cutoff; this.beta = beta; this.dCutoff = d_cutoff;
+    this.reset();
+  }
+
+  reset() { this.t = null; this.x = null; this.dx = 0; }
+
+  static alpha(cutoff, dt) {
+    const tau = 1 / (2 * Math.PI * cutoff);
+    return 1 / (1 + tau / dt);
+  }
+
+  filter(x, t) {
+    if (this.t === null) { this.t = t; this.x = x; this.dx = 0; return x; }
+    const dt = t - this.t;
+    if (dt <= 0) return this.x;
+    this.t = t;
+    const dx = (x - this.x) / dt;
+    this.dx += OneEuro.alpha(this.dCutoff, dt) * (dx - this.dx);
+    const cutoff = this.minCutoff + this.beta * Math.abs(this.dx);
+    this.x += OneEuro.alpha(cutoff, dt) * (x - this.x);
+    return this.x;
+  }
+}
+
+// ---------------------------------------------------------------- 손 -> 목표
+function map(x, src, dst) {
+  const f = clamp((x - src[0]) / (src[1] - src[0]), 0, 1);
+  return dst[0] + f * (dst[1] - dst[0]);
+}
+
+// 반대 방향: 로봇 목표 -> 그 목표를 가리키는 손의 (u, v, size). 가짜 손 시험용
+export function handFor(yaw, r, z, size0) {
+  const inv = (y, src, dst) => src[0] + ((y - dst[0]) / (dst[1] - dst[0])) * (src[1] - src[0]);
+  return [inv(deg(yaw), C.CV_U_RANGE, C.CV_YAW_RANGE_DEG),
+    inv(z, C.CV_V_RANGE, C.CV_Z_RANGE),
+    size0 * (1 + (r - C.CV_R_MID) / C.CV_R_GAIN)];
+}
+
+function median(a) {
+  const s = a.slice().sort((p, q) => p - q);
+  const n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
+}
+
+export class HandMapper {
+  constructor() {
+    this.fU = new OneEuro(C.CV_FILTER_UV);
+    this.fV = new OneEuro(C.CV_FILTER_UV);
+    this.fS = new OneEuro(C.CV_FILTER_SIZE);
+    this.reach = new Workspace(HORIZONTAL);    // 그리퍼 수평으로 갈 수 있는 영역
+    this.size0 = null;
+    this.calib = [];
+    this.cur = toCyl(...C.HOME_TARGET);        // 지금 로봇에 주는 목표 (회전, 거리, 높이)
+    this.want = this.cur.slice();              // 손이 가리키는 목표
+    this.grip = 0;
+    this.seen = false;
+    this.edge = false;
+    this.tLast = null;
+    this.pinchM = null;
+  }
+
+  recalibrate() { this.size0 = null; this.calib = []; }
+  get calibrating() { return this.size0 === null; }
+  get calibProgress() { return Math.min(1, this.calib.length / C.CV_CALIB_FRAMES); }
+
+  // 새 카메라 프레임마다. obs = {u, v, size, pinchM} 또는 null(손 없음)
+  update(obs, t) {
+    if (!obs) { this.seen = false; return; }
+    const gone = this.tLast === null ? null : t - this.tLast;
+    if (gone === null || gone > C.CV_LOST_RESET_S) [this.fU, this.fV, this.fS].forEach((f) => f.reset());
+    if (gone !== null && gone > C.CV_RECALIB_LOST_S) this.recalibrate();   // 다음 사람일 수 있음
+    this.tLast = t;
+    this.seen = true;
+    this.pinchM = obs.pinchM;
+
+    if (this.size0 === null) {
+      this.calib.push(obs.size);
+      if (this.calib.length >= C.CV_CALIB_FRAMES) {
+        this.size0 = median(this.calib);
+        this.fS.reset();
+      }
+    }
+    const u = this.fU.filter(obs.u, t);
+    const v = this.fV.filter(obs.v, t);
+    const yaw = rad(map(u, C.CV_U_RANGE, C.CV_YAW_RANGE_DEG));
+    const z = map(v, C.CV_V_RANGE, C.CV_Z_RANGE);
+    let r;
+    if (this.size0 === null) r = this.want[1];                 // 기준 크기를 정하는 동안은 거리 유지
+    else {
+      const s = this.fS.filter(obs.size / this.size0, t);
+      r = clamp(C.CV_R_MID + C.CV_R_GAIN * (s - 1), C.CV_R_RANGE[0], C.CV_R_RANGE[1]);
+    }
+    const [r2, z2, moved] = this.reach.nearest(r, z);          // 갈 수 없는 곳이면 가장 가까운 곳으로
+    this.edge = moved && Math.hypot(r2 - r, z2 - z) > EDGE_M;
+    this.want = [yaw, r2, z2];
+
+    if (this.grip < 0.5 && obs.pinchM < C.CV_PINCH_CLOSE_M) this.grip = 1;
+    else if (this.grip > 0.5 && obs.pinchM > C.CV_PINCH_OPEN_M) this.grip = 0;
+  }
+
+  // 제어 주기마다: 목표를 손이 가리키는 위치 쪽으로 속도 제한을 두고 옮김
+  step(dt) {
+    ["yaw", "r", "z"].forEach((k, i) => {
+      const lim = C.CV_RATE[k] * dt;
+      this.cur[i] += clamp(this.want[i] - this.cur[i], -lim, lim);
+    });
+    const [r, z] = this.reach.nearest(this.cur[1], this.cur[2]);
+    this.cur[1] = r; this.cur[2] = z;
+    const yaw = this.cur[0];
+    return [r * Math.cos(yaw), r * Math.sin(yaw), z];
+  }
+
+  home() {
+    this.want = toCyl(...C.HOME_TARGET);
+    this.edge = false;
+  }
+}
+
+// ---------------------------------------------------------------- 가짜 손
+function rng(seed) {                       // 같은 시드면 같은 떨림 (mulberry32 + 박스-뮬러)
+  let a = seed >>> 0;
+  const uni = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return (mu, sigma) => mu + sigma * Math.sqrt(-2 * Math.log(1 - uni())) * Math.cos(2 * Math.PI * uni());
+}
+
+export class FakeHand {
+  static FPS = 30;           // 가짜 카메라 프레임 수
+  static LATENCY = 0.05;     // 카메라 + 손 인식 지연 (s)
+  static NOISE_UV = 0.002;
+  static NOISE_SIZE = 0.01;
+  static HAND_SPEED = 0.25;  // m/s
+  static SIZE0 = 0.12;
+  static OPEN_M = 0.07;
+  static PINCH_M = 0.015;
+
+  constructor(layers, seed = 0) {
+    const F = FakeHand;
+    this.gauss = rng(seed + 1);
+    let cur = toCyl(...C.HOME_TARGET);
+    let pinch = F.OPEN_M;
+    let t = 0;
+    const keys = [[t, ...cur, pinch]];
+    t += 2.0;                               // 처음 2초는 가만히 (기준 손 크기 정하는 시간)
+    keys.push([t, ...cur, pinch]);
+    for (const [kind, val] of C.PLANS[String(layers)]) {
+      if (kind === "move") {
+        const nxt = toCyl(...val);
+        const dist = Math.hypot(Math.hypot(nxt[1] - cur[1], nxt[2] - cur[2]),
+          Math.max(nxt[1], cur[1]) * (nxt[0] - cur[0]));
+        t += Math.max(0.4, dist / F.HAND_SPEED);
+        keys.push([t, ...nxt, pinch]);
+        cur = nxt;
+        t += 0.3;
+        keys.push([t, ...cur, pinch]);
+      } else if (kind === "grip") {
+        pinch = val > 0.5 ? F.PINCH_M : F.OPEN_M;
+        t += 0.3;
+        keys.push([t, ...cur, pinch]);
+      } else if (kind === "wait") {
+        t += val;
+        keys.push([t, ...cur, pinch]);
+      }
+    }
+    this.keys = keys;
+    this.duration = t + 1.0;
+    this.seq = -1;
+    this.latest = null;
+    this.ended = false;
+  }
+
+  pose(t) {
+    const k = this.keys;
+    if (t <= k[0][0]) return k[0].slice(1);
+    for (let i = 0; i + 1 < k.length; i++) {
+      const a = k[i], b = k[i + 1];
+      if (t <= b[0]) {
+        let f = (t - a[0]) / Math.max(b[0] - a[0], 1e-9);
+        f = f * f * f * (10 - 15 * f + 6 * f * f);            // 사람 손처럼 부드럽게
+        return a.slice(1).map((x, j) => x + (b[j + 1] - x) * f);
+      }
+    }
+    return k[k.length - 1].slice(1);
+  }
+
+  // t(초) -> {seq, obs, t}. seq가 바뀌었을 때만 새 프레임
+  poll(t) {
+    const F = FakeHand;
+    const k = Math.floor(t * F.FPS);
+    if (k !== this.seq) {
+      this.seq = k;
+      const tObs = k / F.FPS;
+      const [yaw, r, z, pinch] = this.pose(tObs - F.LATENCY);
+      const [u, v, size] = handFor(yaw, r, z, F.SIZE0);
+      const g = this.gauss;
+      this.latest = {
+        seq: k, t: tObs,
+        obs: { u: u + g(0, F.NOISE_UV), v: v + g(0, F.NOISE_UV), size: size * (1 + g(0, F.NOISE_SIZE)), pinchM: pinch, points: null },
+      };
+      this.ended = t > this.duration;
+    }
+    return this.latest;
+  }
+}
+
+// ---------------------------------------------------------------- MediaPipe 손 인식
+// landmarks: 21개 화면 좌표 (0~1), world: 21개 3D 좌표 (m), w/h: 영상 크기, mirror: 좌우 뒤집기
+export function obsFromLandmarks(landmarks, world, w, h, mirror) {
+  const pts = landmarks.map((p) => [mirror ? 1 - p.x : p.x, p.y]);
+  let u = 0, v = 0;
+  for (const i of PALM) { u += pts[i][0]; v += pts[i][1]; }
+  u /= PALM.length; v /= PALM.length;
+  const dist = (a, b) => Math.hypot(pts[a][0] - pts[b][0], ((pts[a][1] - pts[b][1]) * h) / w);
+  const size = 0.5 * (dist(0, 9) + dist(5, 17));
+  const a = world[THUMB_TIP], b = world[INDEX_TIP];
+  const pinchM = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  return { u, v, size, pinchM, points: pts };
+}
+
+export const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+export const VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3";
+
+export class HandTracker {
+  static async create(onStatus = () => {}) {
+    const vision = await import(`${VISION_URL}/vision_bundle.mjs`);
+    const files = await vision.FilesetResolver.forVisionTasks(`${VISION_URL}/wasm`);
+    const opts = (delegate) => ({
+      baseOptions: { modelAssetPath: MODEL_URL, delegate },
+      runningMode: "VIDEO",
+      numHands: 1,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    });
+    let lm;
+    try {
+      lm = await vision.HandLandmarker.createFromOptions(files, opts("GPU"));
+    } catch (e) {
+      onStatus("GPU를 못 써서 CPU로 손 인식을 해요 (조금 느릴 수 있어요)");
+      lm = await vision.HandLandmarker.createFromOptions(files, opts("CPU"));
+    }
+    const t = new HandTracker();
+    t.lm = lm;
+    return t;
+  }
+
+  constructor() {
+    this.lm = null;
+    this.lastMs = -1;
+  }
+
+  // 영상 한 장 -> obs 또는 null
+  process(video, tSec, mirror) {
+    const ms = Math.max(Math.round(tSec * 1000), this.lastMs + 1);   // 시간은 계속 늘어나야 함
+    this.lastMs = ms;
+    const res = this.lm.detectForVideo(video, ms);
+    if (!res.landmarks || !res.landmarks.length) return null;
+    return obsFromLandmarks(res.landmarks[0], res.worldLandmarks[0], video.videoWidth, video.videoHeight, mirror);
+  }
+}

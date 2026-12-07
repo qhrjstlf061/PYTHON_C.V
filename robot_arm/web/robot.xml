@@ -1,0 +1,132 @@
+
+<mujoco model="robocon_6dof">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6"/>
+  </visual>
+
+  <default>
+    <joint armature="0.005" damping="0.02"/>
+    <geom friction="0.8 0.01 0.001" solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    <default class="link">
+      <geom type="box" rgba="0.15 0.15 0.18 1"/>
+    </default>
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="2"/>
+    </default>
+    <default class="finger">
+      <geom type="box" friction="1.5 0.02 0.002" condim="6" rgba="0.25 0.25 0.28 1"/>
+    </default>
+    <default class="block">
+      <geom type="box" mass="0.04" friction="0.7 0.01 0.001" condim="4"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.82 0.82 0.8" rgb2="0.75 0.75 0.73"
+             width="300" height="300"/>
+    <material name="table" texture="grid" texrepeat="10 10"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.2 0.3 0.8" dir="-0.2 -0.3 -1" diffuse="0.6 0.6 0.6"/>
+    <geom name="table" type="plane" size="0.6 0.6 0.01" material="table"/>
+    <geom name="plate" type="box" pos="-0.04749999999999999 0 0.003"
+          size="0.1375 0.0775 0.003" rgba="0.12 0.12 0.14 1"/>
+    <geom name="pedestal" class="visual" type="box" pos="0 0 0.027499999999999997"
+          size="0.032 0.028 0.027499999999999997" rgba="0.15 0.15 0.18 1"/>
+    <geom name="tower_mark" class="visual" type="box" pos="0.13000000000000003 -0.22516660498395405 0.0006"
+          size="0.022 0.022 0.0005" quat="0.866025 0 0 -0.500000" rgba="0.9 0.2 0.2 0.5"/>
+    
+
+    <body name="base" pos="0 0 0">
+      <joint name="base_yaw" axis="0 0 1" range="-1.5707963267948966 1.5707963267948966"/>
+      <geom class="visual" type="box" pos="0 0 0.065" size="0.025 0.035 0.012"
+            rgba="0.15 0.15 0.18 1" mass="0.03"/>
+      <geom name="shoulder_servo" type="box" pos="0 0.025 0.075" size="0.02 0.01 0.02" mass="0.06" rgba="0.1 0.1 0.12 1"/>
+
+      <body name="upper_arm" pos="0.0 0 0.075">
+        <joint name="shoulder" axis="0 1 0" range="-1.5707963267948966 1.5707963267948966"/>
+        <geom class="link" pos="0 0 0.0525" size="0.012 0.028 0.040499999999999994" mass="0.05"/>
+
+        <body name="forearm" pos="0 0 0.105">
+          <joint name="elbow" axis="0 1 0" range="-1.0471975511965976 2.0943951023931953"/>
+          <geom name="elbow_servo" type="box" pos="0 0 0.006" size="0.02 0.02 0.01" mass="0.06" rgba="0.1 0.1 0.12 1"/>
+          <geom class="link" pos="0 0 0.05" size="0.012 0.026 0.046" mass="0.03"/>
+
+          <body name="wrist" pos="0 0 0.1">
+            <joint name="wrist_pitch" axis="0 1 0" range="-1.5707963267948966 0.4363323129985824"/>
+            <geom name="wrist_servo" type="box" pos="0 0 0.02" size="0.02 0.012 0.016" mass="0.08" rgba="0.1 0.1 0.12 1"/>
+
+            <body name="hand" pos="0 0 0.04">
+              <joint name="wrist_roll" axis="0 0 1" range="-1.5707963267948966 1.5707963267948966"/>
+              <geom name="roll_servo" type="box" pos="0 0 0.012" size="0.01 0.02 0.012" mass="0.055" rgba="0.1 0.1 0.12 1"/>
+              <geom name="palm" class="link" pos="0 0 0.05700000000000001"
+                    size="0.015 0.04 0.013" mass="0.04"/>
+              <geom name="grip_servo" type="box" pos="-0.031 0 0.05" size="0.019 0.01 0.02" mass="0.055" rgba="0.1 0.1 0.12 1"/>
+              <site name="grip_center" pos="0 0 0.1" size="0.004" rgba="1 0 0 1"/>
+
+              <body name="finger_l" pos="0 0.036000000000000004 0.1">
+                <joint name="finger_l" type="slide" axis="0 -1 0" range="0 0.028"/>
+                <geom class="finger" pos="0 0 -0.0050000000000000044"
+                      size="0.012 0.004 0.024999999999999994" mass="0.01"/>
+              </body>
+              <body name="finger_r" pos="0 -0.036000000000000004 0.1">
+                <joint name="finger_r" type="slide" axis="0 1 0" range="0 0.028"/>
+                <geom class="finger" pos="0 0 -0.0050000000000000044"
+                      size="0.012 0.004 0.024999999999999994" mass="0.01"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    
+    <body name="block0" pos="1.7145055188062947e-17 0.28 0.02" quat="0.707107 0 0 0.707107">
+      <freejoint name="block0"/>
+      <geom class="block" size="0.02 0.02 0.02" rgba="0.95 0.35 0.3 1"/>
+    </body>
+    <body name="block1" pos="0.07717845962875977 0.26915327486272933 0.02" quat="0.798636 0 0 0.601815">
+      <freejoint name="block1"/>
+      <geom class="block" size="0.02 0.02 0.02" rgba="0.3 0.7 0.95 1"/>
+    </body>
+    <body name="block2" pos="0.1483773939852974 0.2374534669237993 0.02" quat="0.874620 0 0 0.484810">
+      <freejoint name="block2"/>
+      <geom class="block" size="0.02 0.02 0.02" rgba="0.35 0.85 0.45 1"/>
+    </body>
+    <body name="block3" pos="0.2080805511336704 0.18735656978048032 0.02" quat="0.933580 0 0 0.358368">
+      <freejoint name="block3"/>
+      <geom class="block" size="0.02 0.02 0.02" rgba="0.95 0.8 0.3 1"/>
+    </body>
+    <body name="block4" pos="0.2516623329637668 0.12274392110094169 0.02" quat="0.974370 0 0 0.224951">
+      <freejoint name="block4"/>
+      <geom class="block" size="0.02 0.02 0.02" rgba="0.95 0.35 0.3 1"/>
+    </body>
+    <body name="block5" pos="0.2757461708434183 0.0486214897467405 0.02" quat="0.996195 0 0 0.087156">
+      <freejoint name="block5"/>
+      <geom class="block" size="0.02 0.02 0.02" rgba="0.3 0.7 0.95 1"/>
+    </body>
+    <body name="block6" pos="0.27846613070311654 -0.029267969714942974 0.02" quat="0.998630 0 0 -0.052336">
+      <freejoint name="block6"/>
+      <geom class="block" size="0.02 0.02 0.02" rgba="0.35 0.85 0.45 1"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="base" body2="forearm"/>
+    <exclude body1="upper_arm" body2="wrist"/>
+    <exclude body1="forearm" body2="hand"/>
+  </contact>
+
+  <actuator>
+    <position name="base_yaw" joint="base_yaw" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 1.5707963267948966" forcerange="-0.92 0.92"/>
+    <position name="shoulder" joint="shoulder" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 1.5707963267948966" forcerange="-2.1 2.1"/>
+    <position name="elbow" joint="elbow" kp="60" kv="1.5" ctrlrange="-1.0471975511965976 2.0943951023931953" forcerange="-2.1 2.1"/>
+    <position name="wrist_pitch" joint="wrist_pitch" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 0.4363323129985824" forcerange="-0.92 0.92"/>
+    <position name="wrist_roll" joint="wrist_roll" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 1.5707963267948966" forcerange="-0.92 0.92"/>
+    <position name="finger_l" joint="finger_l" kp="400" kv="4" ctrlrange="0 0.028" forcerange="-8.0 8.0"/>
+    <position name="finger_r" joint="finger_r" kp="400" kv="4" ctrlrange="0 0.028" forcerange="-8.0 8.0"/>
+  </actuator>
+</mujoco>

@@ -1,0 +1,326 @@
+// 웹 버전 본체: 파이썬 sim/run_cv.py와 같은 흐름
+//   카메라 프레임마다: 손 인식 -> HandMapper.update
+//   20ms마다: HandMapper.step -> Teleop(IK) -> 6개 펄스 -> SimArm (지연, 펌웨어, 서보, MuJoCo)
+//
+// 주소 뒤에 붙이는 옵션 (시험용)
+//   ?fake=3        가짜 손으로 3층 쌓기 데모 (1~5)
+//   &fast=1        가짜 손을 실제 시간보다 빠르게 (자동 시험용)
+import load from "mujoco";
+import { C, setConfig, Teleop } from "./robot.js";
+import { HandMapper, FakeHand, HandTracker, HAND_CONNECTIONS, THUMB_TIP, INDEX_TIP } from "./hand.js";
+import { SimArm, DT_CTRL } from "./sim.js";
+import { View } from "./view.js";
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const state = { ready: false, mode: null, paused: false, mirror: true, tower: 0, ended: false, simT: 0, ticks: 0 };
+window.__robot = state;   // 자동 시험에서 읽음
+
+let arm, tele, mapper, view, tracker = null, trackerPromise = null, fake = null;
+let lastObs = null, lastSeq = -1, lastVideoTime = -1, detFps = 0, tDetPrev = null;
+let acc = 0, lastNow = null;
+
+function setMsg(text, err = false) {
+  const m = $("msg");
+  m.textContent = text;
+  m.classList.toggle("err", err);
+}
+
+// ---------------------------------------------------------------- 불러오기
+async function boot() {
+  const [mj, xml, cfg] = await Promise.all([
+    load(),
+    fetch("robot.xml").then((r) => { if (!r.ok) throw new Error("robot.xml"); return r.text(); }),
+    fetch("config.json").then((r) => { if (!r.ok) throw new Error("config.json"); return r.json(); }),
+  ]);
+  setConfig(cfg);
+  arm = new SimArm(mj, xml);
+  tele = new Teleop();
+  arm.reset(tele.solve());
+  arm.resetBlocks();
+  mapper = new HandMapper();
+  view = new View($("three"), arm);
+  buildReachBar();
+  onResize();
+  state.ready = true;
+  requestAnimationFrame(frame);
+}
+
+function prepareTracker() {
+  if (!trackerPromise) {
+    trackerPromise = HandTracker.create((s) => setMsg(s)).then((t) => (tracker = t));
+    trackerPromise.catch(() => { trackerPromise = null; });
+  }
+  return trackerPromise;
+}
+
+// ---------------------------------------------------------------- 시작 버튼
+async function startCamera() {
+  $("bCamera").disabled = $("bFake").disabled = true;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw Object.assign(new Error(), { name: "Insecure" });
+    }
+    setMsg("카메라 켜는 중… (권한을 물어보면 '허용'을 누르세요)");
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+      audio: false,
+    });
+    const video = $("video");
+    video.srcObject = stream;
+    await video.play();
+    setMsg("손 인식 모델 불러오는 중… (처음 한 번은 10초쯤 걸릴 수 있어요)");
+    await prepareTracker();
+    state.mode = "camera";
+    mapper.recalibrate();
+    $("start").style.display = "none";
+    $("cam").style.display = "block";
+    sizeCam();
+  } catch (e) {
+    const why = {
+      Insecure: "이 주소에서는 카메라를 쓸 수 없어요. https:// 로 시작하는 주소로 열어 주세요.",
+      NotAllowedError: "카메라 권한이 거부됐어요. 주소창 옆 설정(자물쇠 아이콘)에서 카메라를 허용하고 새로고침하세요.",
+      NotFoundError: "카메라를 찾지 못했어요.",
+      NotReadableError: "다른 앱이 카메라를 쓰고 있어요. 그 앱을 끄고 다시 시도하세요.",
+      OverconstrainedError: "카메라 설정이 맞지 않아요. 다시 시도하세요.",
+    }[e.name] || `시작하지 못했어요: ${e.message || e}`;
+    setMsg(why, true);
+    $("bCamera").disabled = $("bFake").disabled = false;
+  }
+}
+
+function startFake(layers) {
+  fake = new FakeHand(layers);
+  state.mode = "fake";
+  state.simT = 0;
+  lastSeq = -1;
+  mapper.recalibrate();
+  $("start").style.display = "none";
+  $("cam").style.display = "block";
+  $("bMirror").disabled = true;
+  sizeCam();
+}
+
+// ---------------------------------------------------------------- 매 화면
+const FAST_TICKS = 25;
+
+function controlTick() {
+  const dt = DT_CTRL();
+  if (state.mode === "fake" && !state.ended) {
+    const p = fake.poll(state.simT);
+    if (p.seq !== lastSeq) {
+      lastSeq = p.seq;
+      lastObs = p.obs;
+      if (!state.paused) mapper.update(p.obs, p.t);
+    }
+    if (fake.ended) finishFake();
+  }
+  const [x, y, z] = mapper.step(dt);
+  tele.setTarget(x, y, z);
+  tele.grip = mapper.grip;
+  arm.sendUs(tele.solve());
+  arm.step();
+  state.simT += dt;
+  state.ticks += 1;
+  if (state.ticks % 10 === 0) state.tower = arm.towerHeight();
+}
+
+function frame(nowMs) {
+  const now = nowMs / 1000;
+  const dt = lastNow === null ? 0 : now - lastNow;
+  lastNow = now;
+
+  if (state.mode === "camera" && tracker) {
+    const video = $("video");
+    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime;
+      const obs = tracker.process(video, now, state.mirror);
+      lastObs = obs;
+      if (!state.paused) mapper.update(obs, now);
+      if (tDetPrev !== null) detFps += 0.1 * (1 / Math.max(now - tDetPrev, 1e-3) - detFps);
+      tDetPrev = now;
+    }
+  }
+
+  let n;
+  if (state.mode === "fake" && params.get("fast")) n = FAST_TICKS;
+  else {
+    acc = Math.min(acc + dt, 0.2);           // 화면이 잠깐 멈췄다 돌아와도 한꺼번에 몰아서 돌리지 않음
+    n = Math.floor(acc / DT_CTRL());
+    acc -= n * DT_CTRL();
+  }
+  for (let i = 0; i < n; i++) controlTick();
+
+  view.render(tele.target);
+  drawHud();
+  if (state.mode) drawCam();
+  requestAnimationFrame(frame);
+}
+
+function finishFake() {
+  if (state.ended) return;
+  state.ended = true;
+  state.tower = arm.towerHeight();
+  $("resultText").textContent = "가짜 손 데모 끝";
+  $("resultN").textContent = `탑 ${state.tower}층`;
+  $("result").style.display = "block";
+  setTimeout(() => { $("result").style.display = "none"; }, 5000);
+}
+
+// ---------------------------------------------------------------- 상태 표시
+const REASON = { "base range": "회전 범위", "too far": "너무 멂", "too close": "너무 가까움", "joint limit": "관절 한계" };
+const shown = {};
+function put(id, text, cls) {
+  const key = text + "|" + cls;
+  if (shown[id] === key) return;
+  shown[id] = key;
+  const el = $(id);
+  el.textContent = text;
+  el.className = cls;
+}
+
+function drawHud() {
+  const fakeTag = state.mode === "fake" ? "가짜 손 · " : "";
+  if (!state.mode) put("sHand", "시작 버튼을 누르세요", "big dim");
+  else if (!mapper.seen) put("sHand", "손을 카메라에 보여주세요", "big red");
+  else if (mapper.calibrating) put("sHand", `${fakeTag}가만히… 손 크기 재는 중 ${Math.round(mapper.calibProgress * 100)}%`, "big yellow");
+  else put("sHand", `${fakeTag}손 인식 중`, "big green");
+
+  const closed = mapper.grip > 0.5;
+  const pinch = mapper.pinchM !== null ? ` · 집기 ${(mapper.pinchM * 100).toFixed(1)}cm` : "";
+  put("sGrip", `그리퍼 ${closed ? "닫힘" : "열림"}${pinch}`, closed ? "orange" : "");
+  const [yaw, r, z] = mapper.cur;
+  const sgn = yaw * 180 / Math.PI;
+  put("sPose", `회전 ${sgn >= 0 ? "+" : ""}${sgn.toFixed(0)}° · 거리 ${(r * 100).toFixed(1)} · 높이 ${(z * 100).toFixed(1)}cm`, "dim");
+  if (!tele.ok) put("sArm", `팔: 한계 (${REASON[tele.reason] || tele.reason})`, "red");
+  else if (mapper.edge) put("sArm", "팔: 가장자리 (더 못 가요)", "yellow");
+  else put("sArm", "팔: 정상", "green");
+
+  put("towerN", String(state.tower), "");
+  put("fps", state.mode === "camera" ? `손 인식 ${detFps.toFixed(0)} fps` : "", "");
+  $("pausedTag").style.display = state.paused ? "block" : "none";
+  $("bPause").textContent = state.paused ? "계속" : "멈춤";
+  $("bPause").classList.toggle("on", state.paused);
+  $("bMirror").classList.toggle("on", state.mirror);
+
+  // 뻗는 거리 막대
+  const band = mapper.reach.rBand(mapper.cur[2]);
+  const bandEl = $("reachBand");
+  if (band) {
+    bandEl.style.display = "block";
+    bandEl.style.top = `${barPct(band[1])}%`;
+    bandEl.style.height = `${barPct(band[0]) - barPct(band[1])}%`;
+  } else bandEl.style.display = "none";
+  $("reachCur").style.top = `${barPct(mapper.cur[1])}%`;
+}
+
+function barPct(r) {
+  const [lo, hi] = C.CV_R_RANGE;
+  return 100 * (1 - (Math.min(hi, Math.max(lo, r)) - lo) / (hi - lo));
+}
+
+function buildReachBar() {
+  const track = $("reachTrack");
+  for (const [r, name] of [[C.TRAY_R, "블록"], [C.TOWER_R, "탑"]]) {
+    const m = document.createElement("div");
+    m.className = "mark";
+    m.style.top = `${barPct(r)}%`;
+    const s = document.createElement("span");
+    s.textContent = name;
+    m.appendChild(s);
+    track.appendChild(m);
+  }
+}
+
+// ---------------------------------------------------------------- 카메라 작은 화면
+function sizeCam() {
+  const v = $("video");
+  const cam = $("cam");
+  const ar = state.mode === "camera" && v.videoWidth ? v.videoWidth / v.videoHeight : 3 / 4;
+  cam.style.aspectRatio = `${ar}`;
+  cam.classList.toggle("mirror", state.mirror && state.mode === "camera");
+  const cv = $("overlay");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(cam.clientWidth * dpr);
+  cv.height = Math.round(cam.clientHeight * dpr);
+}
+
+function drawCam() {
+  const cv = $("overlay");
+  const g = cv.getContext("2d");
+  const w = cv.width, h = cv.height;
+  if (!w || !h) return;
+  g.clearRect(0, 0, w, h);
+  if (state.mode === "fake") { g.fillStyle = "#24282f"; g.fillRect(0, 0, w, h); }
+  const s = w / 300;
+  // 조종 영역: 이 사각형 안에서 손을 움직이면 로봇 작업 범위 전체를 씀
+  g.strokeStyle = "rgba(255,255,255,0.45)";
+  g.lineWidth = 1.5 * s;
+  g.setLineDash([6 * s, 5 * s]);
+  g.strokeRect(C.CV_U_RANGE[0] * w, C.CV_V_RANGE[0] * h, (C.CV_U_RANGE[1] - C.CV_U_RANGE[0]) * w, (C.CV_V_RANGE[1] - C.CV_V_RANGE[0]) * h);
+  g.setLineDash([]);
+  const obs = lastObs;
+  if (!obs) return;
+  const closed = mapper.grip > 0.5;
+  if (obs.points) {
+    const P = obs.points.map(([x, y]) => [x * w, y * h]);
+    g.strokeStyle = "#50dc50";
+    g.lineWidth = 2.5 * s;
+    g.beginPath();
+    for (const [a, b] of HAND_CONNECTIONS) { g.moveTo(...P[a]); g.lineTo(...P[b]); }
+    g.stroke();
+    g.fillStyle = "#fff";
+    for (const p of P) { g.beginPath(); g.arc(p[0], p[1], 3 * s, 0, 2 * Math.PI); g.fill(); }
+    g.strokeStyle = closed ? "#ff5a5a" : "#cfcfcf";
+    g.lineWidth = 4 * s;
+    g.beginPath(); g.moveTo(...P[THUMB_TIP]); g.lineTo(...P[INDEX_TIP]); g.stroke();
+  }
+  g.strokeStyle = g.fillStyle = closed ? "#ff9a3c" : "#ffd23f";
+  g.lineWidth = 2.5 * s;
+  g.beginPath(); g.arc(obs.u * w, obs.v * h, 11 * s, 0, 2 * Math.PI); g.stroke();
+  g.beginPath(); g.arc(obs.u * w, obs.v * h, 3.5 * s, 0, 2 * Math.PI); g.fill();
+}
+
+// ---------------------------------------------------------------- 버튼과 키
+const actions = {
+  calib: () => mapper.recalibrate(),
+  pause: () => { state.paused = !state.paused; },
+  mirror: () => {
+    if (state.mode === "fake") return;
+    state.mirror = !state.mirror;
+    sizeCam();
+  },
+  home: () => { state.paused = true; mapper.home(); },
+  blocks: () => { arm.resetBlocks(); state.tower = arm.towerHeight(); },
+};
+$("bCalib").onclick = () => actions.calib();
+$("bPause").onclick = () => actions.pause();
+$("bMirror").onclick = () => actions.mirror();
+$("bHome").onclick = () => actions.home();
+$("bBlocks").onclick = () => actions.blocks();
+$("bCamera").onclick = startCamera;
+$("bFake").onclick = () => startFake(3);
+window.addEventListener("keydown", (e) => {
+  if (!state.ready) return;
+  const k = { c: "calib", " ": "pause", m: "mirror", h: "home", b: "blocks" }[e.key.toLowerCase()];
+  if (k) { e.preventDefault(); actions[k](); }
+});
+
+function onResize() {
+  if (view) view.resize(window.innerWidth, window.innerHeight);
+  if (state.mode) sizeCam();
+}
+window.addEventListener("resize", onResize);
+$("video").addEventListener("loadedmetadata", sizeCam);
+$("three").addEventListener("dblclick", () => view && view.home());   // 두 번 누르면 시점 처음으로
+
+boot().then(() => {
+  const fakeN = parseInt(params.get("fake") || "", 10);
+  if (fakeN >= 1 && fakeN <= 5) { startFake(fakeN); return; }
+  $("bCamera").disabled = $("bFake").disabled = false;
+  setMsg("준비 완료");
+  prepareTracker().then(() => setMsg("준비 완료 · 손 인식 모델도 받았어요"), () => {});
+}).catch((e) => {
+  console.error(e);
+  setMsg(`불러오지 못했어요: ${e.message || e}. 인터넷 연결을 확인하고 새로고침하세요.`, true);
+});

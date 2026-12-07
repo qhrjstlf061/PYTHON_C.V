@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1d2128">
+<title>로봇팔 손 조종</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "mujoco": "https://cdn.jsdelivr.net/npm/@mujoco/mujoco@4.1.0/mujoco.js"
+  }
+}
+</script>
+<style>
+  :root {
+    --bg: #1d2128;
+    --card: rgba(16, 19, 24, 0.72);
+    --line: rgba(255, 255, 255, 0.14);
+    --text: #eceef1;
+    --dim: #a9b0ba;
+    --green: #7fe08a;
+    --yellow: #ffd23f;
+    --red: #ff7a6e;
+    --orange: #ffa94d;
+    --accent: #4da3ff;
+    --gap: max(10px, env(safe-area-inset-left));
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font: 14px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    overscroll-behavior: none; }
+  #three { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+  #status { position: fixed; left: var(--gap); top: max(10px, env(safe-area-inset-top));
+    padding: 8px 12px; font-size: 13px; max-width: calc(100vw - 2 * var(--gap) - 96px); }
+  #status div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status .big { font-weight: 600; font-size: 14px; }
+  .green { color: var(--green); } .yellow { color: var(--yellow); } .red { color: var(--red); }
+  .orange { color: var(--orange); } .dim { color: var(--dim); }
+
+  #tower { position: fixed; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top));
+    padding: 6px 14px 8px; text-align: center; min-width: 80px; }
+  #tower .lbl { font-size: 12px; color: var(--dim); }
+  #tower b { display: block; font-size: 34px; line-height: 1.05; color: #ffc878; font-variant-numeric: tabular-nums; }
+  #fps { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  #reach { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: calc(64px + env(safe-area-inset-bottom)); height: 30vh; min-height: 170px; width: 76px; }
+  #reach .title { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--dim); }
+  #reach .track { position: absolute; top: 44px; bottom: 28px; right: 14px; width: 12px; border-radius: 6px; background: #4a4f57; }
+  #reach .band { position: absolute; left: 0; right: 0; background: #4f9a5a; border-radius: 6px; }
+  #reach .mark { position: absolute; right: -4px; width: 20px; height: 2px; background: #fff; }
+  #reach .mark span { position: absolute; right: 24px; top: -8px; font-size: 11px; white-space: nowrap; }
+  #reach .cur { position: absolute; left: -4px; right: -4px; height: 8px; margin-top: -4px; border-radius: 3px; background: var(--yellow); }
+  #reach .end { position: absolute; right: 8px; font-size: 10px; color: var(--dim); }
+
+  #cam { position: fixed; left: var(--gap); bottom: calc(64px + env(safe-area-inset-bottom));
+    width: 38vw; aspect-ratio: 3 / 4; max-height: 42vh; overflow: hidden; border-radius: 12px;
+    border: 1px solid var(--line); background: #111; display: none; }
+  #cam video, #cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+  #cam.mirror video { transform: scaleX(-1); }
+  @media (orientation: landscape) {
+    #cam { width: auto; height: 40vh; max-height: none; }
+    #reach { height: 44vh; }
+  }
+
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; justify-content: center;
+    padding: 8px var(--gap) calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,0.45)); }
+  #bar button { flex: 1 1 0; max-width: 120px; min-width: 0; height: 44px; padding: 0 4px; font: inherit; font-size: 13px;
+    color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  #bar button:active { background: rgba(77, 163, 255, 0.35); }
+  #bar button.on { border-color: var(--yellow); color: var(--yellow); }
+  #bar button:disabled { opacity: 0.4; }
+
+  #pausedTag { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 10px 22px;
+    font-size: 20px; font-weight: 700; color: var(--yellow); display: none; pointer-events: none; }
+
+  #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(12, 14, 18, 0.62); overflow: auto; }
+  #start .panel { width: min(440px, 100%); padding: 20px 20px 16px; }
+  #start h1 { margin: 0 0 4px; font-size: 21px; }
+  #start .sub { margin: 0 0 14px; color: var(--dim); font-size: 13px; }
+  #start ul { margin: 0 0 14px; padding: 0; list-style: none; }
+  #start li { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  #start li b { flex: 0 0 84px; font-weight: 600; color: var(--yellow); }
+  #start .tip { font-size: 12.5px; color: var(--dim); margin: 0 0 14px; }
+  #start .btns { display: flex; gap: 8px; }
+  #start button { flex: 1; height: 48px; font: inherit; font-size: 15px; font-weight: 600; border-radius: 10px;
+    border: 1px solid var(--line); color: var(--text); background: rgba(255,255,255,0.08); }
+  #start button.primary { background: var(--accent); border-color: var(--accent); color: #061223; }
+  #start button:disabled { opacity: 0.45; }
+  #msg { margin-top: 12px; min-height: 20px; font-size: 13px; color: var(--dim); }
+  #msg.err { color: var(--red); }
+  #result { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 14px 22px; text-align: center; display: none; }
+  #result b { display: block; font-size: 26px; color: #ffc878; }
+  #result div { white-space: nowrap; color: var(--dim); }
+</style>
+</head>
+<body>
+<canvas id="three"></canvas>
+
+<div id="status" class="card">
+  <div id="sHand" class="big dim">준비 중…</div>
+  <div id="sGrip"></div>
+  <div id="sPose" class="dim"></div>
+  <div id="sArm"></div>
+</div>
+
+<div id="tower" class="card">
+  <div class="lbl">탑 높이</div>
+  <b id="towerN">0</b>
+  <div class="lbl">층</div>
+  <div id="fps"></div>
+</div>
+
+<div id="reach" class="card">
+  <div class="title">뻗는 거리</div>
+  <span class="end" style="top:24px">멀리</span>
+  <span class="end" style="bottom:8px">가까이</span>
+  <div class="track" id="reachTrack">
+    <div class="band" id="reachBand"></div>
+    <div class="cur" id="reachCur"></div>
+  </div>
+</div>
+
+<div id="cam">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay"></canvas>
+</div>
+
+<div id="pausedTag" class="card">멈춤</div>
+<div id="result" class="card"><div id="resultText"></div><b id="resultN"></b></div>
+
+<div id="bar">
+  <button id="bCalib" title="C">다시 맞춤</button>
+  <button id="bPause" title="Space">멈춤</button>
+  <button id="bMirror" title="M" class="on">거울</button>
+  <button id="bHome" title="H">처음 자세</button>
+  <button id="bBlocks" title="B">블록 다시</button>
+</div>
+
+<div id="start">
+  <div class="panel card">
+    <h1>로봇팔 손 조종 시뮬레이션</h1>
+    <p class="sub">앞카메라로 손을 인식해서 로봇팔을 움직여요. 블록을 탑 자리(바닥의 표시)에 높이 쌓아 보세요.</p>
+    <ul>
+      <li><b>손 좌우</b>로봇이 좌우로 돌아요</li>
+      <li><b>손 위아래</b>그리퍼 높이</li>
+      <li><b>손 앞뒤</b>카메라 쪽으로 내밀면 멀리 뻗어요</li>
+      <li><b>엄지+검지</b>붙이면 잡고, 떼면 놓아요</li>
+    </ul>
+    <p class="tip">폰을 세워 두고 화면에서 30~50cm 떨어져 손을 움직이세요. 손이 처음 보이면 0.5초쯤 가만히 두세요 (그때 손 크기를 재요).
+      3D 화면은 한 손가락으로 돌리고, 두 손가락으로 확대할 수 있어요.</p>
+    <div class="btns">
+      <button id="bCamera" class="primary" disabled>카메라 켜기</button>
+      <button id="bFake" disabled>가짜 손 데모</button>
+    </div>
+    <div id="msg">물리 엔진 불러오는 중…</div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

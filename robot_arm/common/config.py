@@ -182,9 +182,23 @@ CV_FIST_OPEN = 1.40                   # 이보다 크면 열기 (편 손 약 1.7
 CV_GRIP_HOLD_S = 0.15                 # 잡기/놓기가 바뀐 뒤 이만큼 목표를 멈춰 둠 (손 모양이 바뀌는 동안 로봇이 움찔하지 않게)
 CV_GRIP_HOLD_MAX_S = 0.6              # 손을 반쯤 쥔 채로 있어도 이보다 오래 멈추지는 않음
 CV_SIZE_ANCHOR_TAU_S = 20.0           # 손 모양이 바뀔 때 맞춘 손 크기 보정이 서서히 사라지는 시간
-CV_FILTER_UV = dict(min_cutoff=1.0, beta=3.0)     # 떨림 필터 (One Euro)
-CV_FILTER_SIZE = dict(min_cutoff=0.6, beta=1.5)
+# 떨림 필터 (One Euro). beta가 클수록 움직일 때 덜 늦음 (sim 조작감 측정으로 맞춤: 가만히 있을 때 떨림은 그대로, 지연 약 30ms 줄임)
+CV_FILTER_UV = dict(min_cutoff=1.0, beta=15.0)
+CV_FILTER_SIZE = dict(min_cutoff=0.6, beta=4.0)
 CV_RATE = dict(yaw=math.radians(240), r=0.40, z=0.50)   # 목표가 움직이는 최대 속도 (/s)
+# 늦음 보정 (예측): 카메라, 손 인식, 떨림 필터, 통신, 서보가 합쳐서 0.2~0.3초 늦게 따라오므로
+#   손이 움직이는 속도를 보고 그만큼 앞을 목표로 줌. 손 인식 프레임 사이에도 계속 움직여서 서보가 덜 끊김
+#   많이 내다볼수록 덜 늦지만, 손을 멈출 때 로봇이 목표를 지나쳤다 돌아옴 (0.03초: 지나침 평균 2mm 정도)
+CV_PREDICT_S = 0.03                   # 이만큼 더 앞을 내다봄 (0이면 끔. 프레임 사이에 이어 가는 것은 따로)
+CV_PREDICT_VEL_HZ = 5.0               # 손 속도를 다듬는 정도 (낮을수록 부드럽지만 멈출 때 지나침)
+CV_PREDICT_MAX = dict(yaw=math.radians(15), r=0.03, z=0.03)   # 앞을 보는 거리의 최대값
+CV_PREDICT_GAP_S = 0.15               # 손 인식 결과가 이보다 오래 안 오면 앞을 보는 것을 줄임
+CV_PREDICT_AHEAD_MAX_S = 0.06         # 프레임 사이에 이어 가는 것까지 합쳐 이보다 더 앞은 안 봄 (손 인식이 느릴 때 지나치지 않게)
+CV_PREDICT_MIN_SPEED = 0.10           # 손 목표가 이보다 느리면 (m/s) 앞을 보지 않음 (가만히 있을 때 떨림이 커지지 않게), 2배에서 다 봄
+CV_PREDICT_PEAK_TAU_S = 0.4           # 손이 멈추는 중인지 알려고 최근 최고 속도를 기억하는 시간
+CV_PREDICT_DECEL_POW = 4              # 멈추는 중(최고 속도보다 느려짐)이면 (지금/최고)^이 값 만큼만 앞을 봄
+# 멈춤 구간: 목표가 이보다 조금 움직이는 것은 무시 (손을 멈췄을 때 로봇이 미세하게 떨지 않고, 서보가 웅웅거리지 않게)
+CV_STILL_DEADBAND_M = 0.002
 CV_LOST_RESET_S = 0.5                 # 손이 이만큼 안 보였다가 다시 보이면 필터를 새로 시작
 CV_RECALIB_LOST_S = 3.0               # 손이 이만큼 안 보였다가 나타나면 (다음 사람) 기준 손 크기를 다시 잼
 

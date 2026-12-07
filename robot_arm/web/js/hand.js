@@ -87,7 +87,15 @@ export class HandMapper {
     this.sizeOff = 0;                          // 손 모양이 바뀐 뒤 맞춘 손 크기 보정
     this.holdSizes = [];
     this.rawR = this.want[1];                  // 갈 수 있는 곳으로 옮기기 전의 거리
+    this.vel = [0, 0, 0];                      // 손이 가리키는 목표가 움직이는 속도 (늦음 보정용)
+    this.tWant = null;                         // want를 마지막으로 정한 시각
+    this.since = 0;                            // 마지막 손 인식 뒤 지난 시간
+    this.peak = 0;                             // 최근 가장 빨랐던 손 목표 속도 (멈추는 중인지 알려고)
+    this.still = this.cur.slice();             // 멈춤 구간을 적용한 목표
   }
+
+  stopPredict() { this.vel = [0, 0, 0]; this.tWant = null; this.peak = 0; }
+  speed(r) { return Math.hypot(this.vel[0] * r, this.vel[1], this.vel[2]); }
 
   recalibrate() { this.size0 = null; this.calib = []; this.sizeOff = 0; }
   get calibrating() { return this.size0 === null; }
@@ -102,13 +110,14 @@ export class HandMapper {
 
   // 새 카메라 프레임마다. obs = {u, v, size, pinchM, openness} 또는 null(손 없음)
   update(obs, t) {
-    if (!obs) { this.seen = false; return; }
+    if (!obs) { this.seen = false; this.stopPredict(); return; }
     const gone = this.tLast === null ? null : t - this.tLast;
     if (gone === null || gone > C.CV_LOST_RESET_S) {
       [this.fU, this.fV, this.fS].forEach((f) => f.reset());
       this.sizeOff = 0;
       this.holdStart = this.holdUntil = null;
       this.holding = false;
+      this.stopPredict();
     } else {
       this.sizeOff *= Math.exp(-gone / C.CV_SIZE_ANCHOR_TAU_S);
     }
@@ -143,6 +152,7 @@ export class HandMapper {
     this.holding = changing && t - this.holdStart <= C.CV_GRIP_HOLD_MAX_S;
     if (this.holding) {
       if (sRaw !== null) this.holdSizes.push(sRaw);
+      this.stopPredict();                      // 멈춰 둔 동안은 앞을 내다보지 않음
       return;
     }
     if (wasHolding && sRaw !== null && this.holdSizes.length) {
@@ -161,14 +171,56 @@ export class HandMapper {
     this.rawR = r;
     const [r2, z2, moved] = this.reach.nearest(r, z);          // 갈 수 없는 곳이면 가장 가까운 곳으로
     this.edge = moved && Math.hypot(r2 - r, z2 - z) > EDGE_M;
-    this.want = [yaw, r2, z2];
+    const want = [yaw, r2, z2];
+    if (s === null) this.stopPredict();                        // 기준 크기를 정하는 중
+    else if (this.tWant !== null && t > this.tWant) {
+      const dt = t - this.tWant;
+      const a = 1 - Math.exp(-2 * Math.PI * C.CV_PREDICT_VEL_HZ * dt);
+      for (let i = 0; i < 3; i++) this.vel[i] += a * ((want[i] - this.want[i]) / dt - this.vel[i]);
+      this.peak = Math.max(this.speed(want[1]), this.peak * Math.exp(-dt / C.CV_PREDICT_PEAK_TAU_S));
+      this.tWant = t;
+    } else this.tWant = t;
+    this.want = want;
+    this.since = 0;
+  }
+
+  // 손 인식이 늦는 만큼 손이 움직이는 방향으로 앞을 내다본 목표 (회전, 거리, 높이)
+  predicted(dt = 0) {
+    this.since += dt;
+    const gap = C.CV_PREDICT_GAP_S;
+    const fade = this.since <= gap ? 1 : gap > 0 ? Math.max(0, 1 - (this.since - gap) / gap) : 0;
+    let ahead = Math.min(C.CV_PREDICT_S + Math.min(this.since, gap), C.CV_PREDICT_AHEAD_MAX_S) * fade;
+    if (C.CV_PREDICT_S <= 0 || ahead <= 0) return this.want.slice();
+    // 느리게 움직일 때(가만히 있을 때 떨림 포함)는 앞을 덜 봄
+    const v0 = C.CV_PREDICT_MIN_SPEED;
+    const sp = this.speed(this.want[1]);
+    if (v0 > 0) ahead *= clamp((sp - v0) / v0, 0, 1);
+    // 손이 멈추는 중이면 (조금 전보다 느려짐) 앞을 덜 봐서 목표를 지나치지 않게
+    if (this.peak > 1e-6) ahead *= Math.min(1, sp / this.peak) ** C.CV_PREDICT_DECEL_POW;
+    const g = ["yaw", "r", "z"].map((k, i) => {
+      const m = C.CV_PREDICT_MAX[k];
+      return this.want[i] + clamp(this.vel[i] * ahead, -m, m);
+    });
+    const [r, z] = this.reach.nearest(g[1], g[2]);
+    return [g[0], r, z];
   }
 
   // 제어 주기마다: 목표를 손이 가리키는 위치 쪽으로 속도 제한을 두고 옮김
   step(dt) {
+    const goal = this.predicted(dt);
+    // 멈춤 구간: 목표가 정해진 점에서 CV_STILL_DEADBAND_M 넘게 멀어질 때만 따라감 (끈으로 끄는 것처럼)
+    const st = this.still, D = C.CV_STILL_DEADBAND_M;
+    const d = [(goal[0] - st[0]) * Math.max(goal[1], 0.05), goal[1] - st[1], goal[2] - st[2]];
+    const n = Math.hypot(...d);
+    if (n > D) {
+      const f = (n - D) / n;
+      st[0] += (goal[0] - st[0]) * f;
+      st[1] += d[1] * f;
+      st[2] += d[2] * f;
+    }
     ["yaw", "r", "z"].forEach((k, i) => {
       const lim = C.CV_RATE[k] * dt;
-      this.cur[i] += clamp(this.want[i] - this.cur[i], -lim, lim);
+      this.cur[i] += clamp(st[i] - this.cur[i], -lim, lim);
     });
     const [r, z] = this.reach.nearest(this.cur[1], this.cur[2]);
     this.cur[1] = r; this.cur[2] = z;
@@ -177,6 +229,7 @@ export class HandMapper {
   }
 
   home() {
+    this.stopPredict();
     this.want = toCyl(...C.HOME_TARGET);
     this.rawR = this.want[1];
     this.edge = false;

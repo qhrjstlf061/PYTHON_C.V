@@ -20,6 +20,12 @@
 update()는 새 카메라 프레임마다, step()은 제어 주기(20ms)마다 부릅니다.
 step()은 목표를 손이 가리키는 위치 쪽으로 최대 속도 이하로만 옮겨서,
 손을 놓쳤다가 다시 잡았을 때 로봇이 갑자기 튀지 않게 합니다.
+
+조작감을 위해 step()에서 두 가지를 더 합니다 (값은 config.py, 측정은 시뮬레이션으로):
+  늦음 보정 : 카메라, 손 인식, 필터, 서보가 합쳐 0.2초 넘게 늦으므로, 손이 움직이는 속도를 보고
+              다음 손 인식 결과가 올 때까지 그 방향으로 이어 가고 조금 더 앞을 목표로 줌.
+              천천히 움직이거나 멈추는 중이면 앞을 덜 봐서 목표를 지나치지 않게 함
+  멈춤 구간 : 목표가 2mm보다 조금 움직이는 것은 무시. 손을 멈추면 로봇도 딱 멈추고 서보가 웅웅거리지 않음
 """
 import math
 import statistics
@@ -73,6 +79,11 @@ class HandMapper:
         self._size_off = 0.0                      # 손 모양이 바뀐 뒤 맞춘 손 크기 보정
         self._hold_sizes = []                     # 멈춰 있는 동안의 손 크기 (보정에 씀)
         self._raw_r = self.want[1]                # 갈 수 있는 곳으로 옮기기 전의 거리
+        self.vel = [0.0, 0.0, 0.0]                # 손이 가리키는 목표가 움직이는 속도 (늦음 보정용)
+        self._t_want = None                       # want를 마지막으로 정한 시각
+        self._since = 0.0                         # 마지막 손 인식 뒤 지난 시간
+        self._peak = 0.0                          # 최근 가장 빨랐던 손 목표 속도 (멈추는 중인지 알려고)
+        self._still = list(self.cur)              # 멈춤 구간을 적용한 목표
 
     # ----- 기준 손 크기 -----
     def recalibrate(self):
@@ -98,9 +109,15 @@ class HandMapper:
         return min(1.0, len(self._calib) / C.CV_CALIB_FRAMES)
 
     # ----- 새 카메라 프레임 -----
+    def _stop_predict(self):
+        self.vel = [0.0, 0.0, 0.0]
+        self._t_want = None
+        self._peak = 0.0
+
     def update(self, obs, t):
         if obs is None:
             self.seen = False
+            self._stop_predict()
             return
         gone = None if self.t_last is None else t - self.t_last
         if gone is None or gone > C.CV_LOST_RESET_S:
@@ -109,6 +126,7 @@ class HandMapper:
             self._size_off = 0.0
             self._hold_start = self._hold_until = None
             self.holding = False
+            self._stop_predict()
         else:
             self._size_off *= math.exp(-gone / C.CV_SIZE_ANCHOR_TAU_S)
         if gone is not None and gone > C.CV_RECALIB_LOST_S:
@@ -149,6 +167,7 @@ class HandMapper:
         if self.holding:
             if s_raw is not None:
                 self._hold_sizes.append(s_raw)
+            self._stop_predict()                  # 멈춰 둔 동안은 앞을 내다보지 않음
             return
         if was_holding and s_raw is not None and self._hold_sizes:
             # 손 모양이 바뀌어 손 크기가 달라 보여도 멈췄던 거리에서 이어지게.
@@ -168,20 +187,69 @@ class HandMapper:
         self._raw_r = r
         r2, z2, moved = self.reach.nearest(r, z)  # 갈 수 없는 곳이면 가장 가까운 곳으로
         self.edge = moved and math.hypot(r2 - r, z2 - z) > EDGE_M
-        self.want = [yaw, r2, z2]
+        want = [yaw, r2, z2]
+        if s is None:
+            self._stop_predict()                  # 기준 크기를 정하는 중
+        elif self._t_want is not None and t > self._t_want:
+            dt = t - self._t_want
+            a = 1.0 - math.exp(-2 * math.pi * C.CV_PREDICT_VEL_HZ * dt)
+            for i in range(3):
+                self.vel[i] += a * ((want[i] - self.want[i]) / dt - self.vel[i])
+            self._peak = max(self._speed(want[1]), self._peak * math.exp(-dt / C.CV_PREDICT_PEAK_TAU_S))
+            self._t_want = t
+        else:
+            self._t_want = t
+        self.want = want
+        self._since = 0.0
 
     # ----- 제어 주기마다 -----
     def step(self, dt):
         """목표를 손이 가리키는 위치 쪽으로 속도 제한을 두고 옮기고 (x, y, z)를 돌려줌."""
+        goal = self.predicted(dt)
+        # 멈춤 구간: 목표가 정해진 점에서 CV_STILL_DEADBAND_M 넘게 멀어질 때만 따라감 (끈으로 끄는 것처럼)
+        st = self._still
+        d = [(goal[0] - st[0]) * max(goal[1], 0.05), goal[1] - st[1], goal[2] - st[2]]
+        n = math.sqrt(sum(x * x for x in d))
+        if n > C.CV_STILL_DEADBAND_M:
+            f = (n - C.CV_STILL_DEADBAND_M) / n
+            st[0] += (goal[0] - st[0]) * f
+            st[1] += d[1] * f
+            st[2] += d[2] * f
         for i, k in enumerate(("yaw", "r", "z")):
             lim = C.CV_RATE[k] * dt
-            self.cur[i] += max(-lim, min(lim, self.want[i] - self.cur[i]))
+            self.cur[i] += max(-lim, min(lim, st[i] - self.cur[i]))
         # 가는 길이 갈 수 없는 영역을 살짝 지나갈 때도 가장자리를 따라가게
         self.cur[1], self.cur[2], _ = self.reach.nearest(self.cur[1], self.cur[2])
         yaw, r, z = self.cur
         return r * math.cos(yaw), r * math.sin(yaw), z
 
+    def predicted(self, dt=0.0):
+        """손 인식이 늦는 만큼 손이 움직이는 방향으로 앞을 내다본 목표 (회전, 거리, 높이)."""
+        self._since += dt
+        gap = C.CV_PREDICT_GAP_S
+        fade = 1.0 if self._since <= gap else (max(0.0, 1.0 - (self._since - gap) / gap) if gap > 0 else 0.0)
+        ahead = min(C.CV_PREDICT_S + min(self._since, gap), C.CV_PREDICT_AHEAD_MAX_S) * fade
+        if C.CV_PREDICT_S <= 0 or ahead <= 0:
+            return list(self.want)
+        # 느리게 움직일 때(가만히 있을 때 떨림 포함)는 앞을 덜 봄
+        v0 = C.CV_PREDICT_MIN_SPEED
+        speed = self._speed(self.want[1])
+        ahead *= min(1.0, max(0.0, (speed - v0) / v0)) if v0 > 0 else 1.0
+        # 손이 멈추는 중이면 (조금 전보다 느려짐) 앞을 덜 봐서 목표를 지나치지 않게
+        if self._peak > 1e-6:
+            ahead *= min(1.0, speed / self._peak) ** C.CV_PREDICT_DECEL_POW
+        g = []
+        for i, k in enumerate(("yaw", "r", "z")):
+            m = C.CV_PREDICT_MAX[k]
+            g.append(self.want[i] + max(-m, min(m, self.vel[i] * ahead)))
+        g[1], g[2], _ = self.reach.nearest(g[1], g[2])
+        return g
+
+    def _speed(self, r):
+        return math.sqrt((self.vel[0] * r) ** 2 + self.vel[1] ** 2 + self.vel[2] ** 2)
+
     def home(self):
+        self._stop_predict()
         self.want = list(to_cyl(*HOME_TARGET))
         self._raw_r = self.want[1]
         self.edge = False

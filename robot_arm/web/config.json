@@ -47,11 +47,11 @@
  "CV_PINCH_OPEN_M": 0.05,
  "CV_FILTER_UV": {
   "min_cutoff": 1.0,
-  "beta": 3.0
+  "beta": 15.0
  },
  "CV_FILTER_SIZE": {
   "min_cutoff": 0.6,
-  "beta": 1.5
+  "beta": 4.0
  },
  "CV_RATE": {
   "yaw": 4.1887902047863905,
@@ -66,6 +66,19 @@
  "CV_GRIP_HOLD_S": 0.15,
  "CV_GRIP_HOLD_MAX_S": 0.6,
  "CV_SIZE_ANCHOR_TAU_S": 20.0,
+ "CV_PREDICT_S": 0.03,
+ "CV_PREDICT_VEL_HZ": 5.0,
+ "CV_PREDICT_MAX": {
+  "yaw": 0.2617993877991494,
+  "r": 0.03,
+  "z": 0.03
+ },
+ "CV_PREDICT_GAP_S": 0.15,
+ "CV_PREDICT_AHEAD_MAX_S": 0.06,
+ "CV_PREDICT_MIN_SPEED": 0.1,
+ "CV_PREDICT_PEAK_TAU_S": 0.4,
+ "CV_PREDICT_DECEL_POW": 4,
+ "CV_STILL_DEADBAND_M": 0.002,
  "TOWER_XY": [
   0.13000000000000003,
   -0.22516660498395405

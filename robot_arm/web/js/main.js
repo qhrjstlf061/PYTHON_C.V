@@ -325,7 +325,7 @@ if (!fsOk()) $("bFull").remove();             // 아이폰처럼 전체 화면�
 document.addEventListener("fullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });
 document.addEventListener("webkitfullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });
 $("bCamera").onclick = startCamera;
-$("bFake").onclick = () => startFake(3);
+$("bFake").onclick = () => startFake(5);   // 데모는 최대 층수(5층)까지
 window.addEventListener("keydown", (e) => {
   if (!state.ready) return;
   const k = { c: "calib", " ": "pause", m: "mirror", h: "home", b: "blocks" }[e.key.toLowerCase()];

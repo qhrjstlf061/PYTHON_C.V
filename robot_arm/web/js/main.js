@@ -5,6 +5,7 @@
 // 주소 뒤에 붙이는 옵션 (시험용)
 //   ?fake=3        가짜 손으로 3층 쌓기 데모 (1~5)
 //   &fast=1        가짜 손을 실제 시간보다 빠르게 (자동 시험용)
+//   &sens=0|1|2    거리 감도 보통 / 높게 / 최고
 import load from "mujoco";
 import { C, setConfig, Teleop } from "./robot.js";
 import { HandMapper, FakeHand, HandTracker, HAND_CONNECTIONS, THUMB_TIP, INDEX_TIP } from "./hand.js";
@@ -39,6 +40,7 @@ async function boot() {
   arm.reset(tele.solve());
   arm.resetBlocks();
   mapper = new HandMapper();
+  applySens();
   view = new View($("three"), arm);
   buildReachBar();
   onResize();
@@ -90,8 +92,30 @@ async function startCamera() {
   }
 }
 
+// ---------------------------------------------------------------- 거리 감도 (손 앞뒤 -> 뻗는 거리)
+// 손을 카메라 쪽으로 조금만 내밀어도 멀리 뻗게. 보통 = 파이썬 설정(CV_R_GAIN) 그대로
+const SENS = [["보통", 1.0], ["높게", 1.6], ["최고", 2.4]];
+let sensIdx = 1;
+try {
+  const saved = localStorage.getItem("reachSens");
+  if (saved !== null && SENS[+saved]) sensIdx = +saved;
+} catch (e) { /* 저장 못 하는 브라우저면 기본값 */ }
+if (params.get("sens") !== null && SENS[+params.get("sens")]) sensIdx = +params.get("sens");
+
+function applySens() {
+  if (mapper) mapper.rGain = C.CV_R_GAIN * SENS[sensIdx][1];
+  $("bSens").textContent = `감도 ${SENS[sensIdx][0]}`;
+}
+
+function cycleSens() {
+  if (state.mode === "fake") return;        // 가짜 손은 시작할 때 감도에 맞춰 손을 만들어서 도중에 못 바꿈
+  sensIdx = (sensIdx + 1) % SENS.length;
+  try { localStorage.setItem("reachSens", String(sensIdx)); } catch (e) { /* 무시 */ }
+  applySens();
+}
+
 function startFake(layers) {
-  fake = new FakeHand(layers);
+  fake = new FakeHand(layers, 0, mapper.rGain);
   state.mode = "fake";
   keepAwake();
   state.simT = 0;
@@ -321,6 +345,7 @@ $("bMirror").onclick = () => actions.mirror();
 $("bHome").onclick = () => actions.home();
 $("bBlocks").onclick = () => actions.blocks();
 $("bFull").onclick = toggleFullscreen;
+$("bSens").onclick = cycleSens;
 if (!fsOk()) $("bFull").remove();             // 아이폰처럼 전체 화면을 못 하는 기기는 버튼 없음
 document.addEventListener("fullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });
 document.addEventListener("webkitfullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });

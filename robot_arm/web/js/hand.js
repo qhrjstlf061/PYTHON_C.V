@@ -49,11 +49,11 @@ function map(x, src, dst) {
 }
 
 // 반대 방향: 로봇 목표 -> 그 목표를 가리키는 손의 (u, v, size). 가짜 손 시험용
-export function handFor(yaw, r, z, size0) {
+export function handFor(yaw, r, z, size0, gain = C.CV_R_GAIN) {
   const inv = (y, src, dst) => src[0] + ((y - dst[0]) / (dst[1] - dst[0])) * (src[1] - src[0]);
   return [inv(deg(yaw), C.CV_U_RANGE, C.CV_YAW_RANGE_DEG),
     inv(z, C.CV_V_RANGE, C.CV_Z_RANGE),
-    size0 * (1 + (r - C.CV_R_MID) / C.CV_R_GAIN)];
+    size0 * (1 + (r - C.CV_R_MID) / gain)];
 }
 
 function median(a) {
@@ -68,6 +68,7 @@ export class HandMapper {
     this.fV = new OneEuro(C.CV_FILTER_UV);
     this.fS = new OneEuro(C.CV_FILTER_SIZE);
     this.reach = new Workspace(HORIZONTAL);    // 그리퍼 수평으로 갈 수 있는 영역
+    this.rGain = C.CV_R_GAIN;                  // 거리 감도: 손 크기가 1배 커질 때 더 뻗는 거리 (m)
     this.size0 = null;
     this.calib = [];
     this.cur = toCyl(...C.HOME_TARGET);        // 지금 로봇에 주는 목표 (회전, 거리, 높이)
@@ -108,7 +109,7 @@ export class HandMapper {
     if (this.size0 === null) r = this.want[1];                 // 기준 크기를 정하는 동안은 거리 유지
     else {
       const s = this.fS.filter(obs.size / this.size0, t);
-      r = clamp(C.CV_R_MID + C.CV_R_GAIN * (s - 1), C.CV_R_RANGE[0], C.CV_R_RANGE[1]);
+      r = clamp(C.CV_R_MID + this.rGain * (s - 1), C.CV_R_RANGE[0], C.CV_R_RANGE[1]);
     }
     const [r2, z2, moved] = this.reach.nearest(r, z);          // 갈 수 없는 곳이면 가장 가까운 곳으로
     this.edge = moved && Math.hypot(r2 - r, z2 - z) > EDGE_M;
@@ -159,8 +160,9 @@ export class FakeHand {
   static OPEN_M = 0.07;
   static PINCH_M = 0.015;
 
-  constructor(layers, seed = 0) {
+  constructor(layers, seed = 0, gain = C.CV_R_GAIN) {
     const F = FakeHand;
+    this.gain = gain;                       // 손 매핑과 같은 거리 감도로 손 크기를 만듦
     this.gauss = rng(seed + 1);
     let cur = toCyl(...C.HOME_TARGET);
     let pinch = F.OPEN_M;
@@ -216,7 +218,7 @@ export class FakeHand {
       this.seq = k;
       const tObs = k / F.FPS;
       const [yaw, r, z, pinch] = this.pose(tObs - F.LATENCY);
-      const [u, v, size] = handFor(yaw, r, z, F.SIZE0);
+      const [u, v, size] = handFor(yaw, r, z, F.SIZE0, this.gain);
       const g = this.gauss;
       this.latest = {
         seq: k, t: tObs,

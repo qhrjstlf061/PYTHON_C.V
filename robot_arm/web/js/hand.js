@@ -63,6 +63,18 @@ function median(a) {
   return n % 2 ? s[(n - 1) / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
 }
 
+// 맞추기 보조 자리 [회전, 거리]: 블록 트레이 자리들과 탑 자리 (마지막)
+export function assistSlots() {
+  const slots = C.TRAY_YAWS_DEG.map((y) => [rad(y), C.TRAY_R]);
+  slots.push([rad(C.TOWER_YAW_DEG), C.TOWER_R]);
+  return slots;
+}
+
+function smoothstep(x) {
+  x = clamp(x, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
 export class HandMapper {
   constructor() {
     this.fU = new OneEuro(C.CV_FILTER_UV);
@@ -92,6 +104,9 @@ export class HandMapper {
     this.since = 0;                            // 마지막 손 인식 뒤 지난 시간
     this.peak = 0;                             // 최근 가장 빨랐던 손 목표 속도 (멈추는 중인지 알려고)
     this.still = this.cur.slice();             // 멈춤 구간을 적용한 목표
+    this.assist = C.CV_ASSIST;                 // 맞추기 보조 켜짐
+    this.slots = assistSlots();
+    this.locked = null;                        // 보조가 끌어당기는 자리 번호 (화면 표시용)
   }
 
   stopPredict() { this.vel = [0, 0, 0]; this.tWant = null; this.peak = 0; }
@@ -184,6 +199,31 @@ export class HandMapper {
     this.since = 0;
   }
 
+  // 맞추기 보조: 자리 가까이에서는 그리퍼를 자리 한가운데로 끌어당김 (회전, 거리만)
+  assisted(g) {
+    this.locked = null;
+    if (!this.assist) return g;
+    const x = g[1] * Math.cos(g[0]), y = g[1] * Math.sin(g[0]);
+    let best = null;
+    this.slots.forEach(([yaw, r], i) => {
+      const sx = r * Math.cos(yaw), sy = r * Math.sin(yaw);
+      const d = Math.hypot(x - sx, y - sy);
+      if (d < C.CV_ASSIST_R_M && (best === null || d < best[0])) best = [d, i, sx, sy];
+    });
+    if (best === null) return g;
+    const [d, i, sx, sy] = best;
+    const [lo, hi] = C.CV_ASSIST_FAST;
+    const hs = Math.hypot(this.vel[0] * g[1], this.vel[1]);                       // 가로 속도만 (블록을 내리는 동안은 보조 유지)
+    const w = 1 - smoothstep((hs - lo) / Math.max(hi - lo, 1e-6));                 // 옆으로 빨리 움직이면 보조 끔
+    if (w <= 0) return g;
+    const rIn = C.CV_ASSIST_LOCK_M;
+    let k = smoothstep((d - rIn) / Math.max(C.CV_ASSIST_R_M - rIn, 1e-6));        // 0 = 자리에 딱, 1 = 손 그대로
+    k = w * k + (1 - w);
+    this.locked = k < 0.5 ? i : null;
+    const nx = sx + (x - sx) * k, ny = sy + (y - sy) * k;
+    return [Math.atan2(ny, nx), Math.hypot(nx, ny), g[2]];
+  }
+
   // 손 인식이 늦는 만큼 손이 움직이는 방향으로 앞을 내다본 목표 (회전, 거리, 높이)
   predicted(dt = 0) {
     this.since += dt;
@@ -207,7 +247,7 @@ export class HandMapper {
 
   // 제어 주기마다: 목표를 손이 가리키는 위치 쪽으로 속도 제한을 두고 옮김
   step(dt) {
-    const goal = this.predicted(dt);
+    const goal = this.assisted(this.predicted(dt));
     // 멈춤 구간: 목표가 정해진 점에서 CV_STILL_DEADBAND_M 넘게 멀어질 때만 따라감 (끈으로 끄는 것처럼)
     const st = this.still, D = C.CV_STILL_DEADBAND_M;
     const d = [(goal[0] - st[0]) * Math.max(goal[1], 0.05), goal[1] - st[1], goal[2] - st[2]];

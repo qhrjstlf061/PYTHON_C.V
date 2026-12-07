@@ -141,7 +141,7 @@ export class View {
     cam.updateProjectionMatrix();
   }
 
-  render(target) {
+  render(target, locked = false) {
     const d = this.arm.data;
     const xp = d.geom_xpos, xm = d.geom_xmat;
     for (const [g, mesh] of this.meshes) {
@@ -159,6 +159,7 @@ export class View {
       pos.needsUpdate = true;
       this.drop.computeLineDistances();
       this.ring.position.set(target[0], target[1], 0.0015);
+      this.ring.material.color.setHex(locked ? 0x50dc50 : 0xffd23f);   // 맞추기 보조로 자리에 딱 맞으면 초록
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);

@@ -89,6 +89,8 @@ def run(args):
     mapper = HandMapper()
     if args.grip:
         mapper.grip_mode = args.grip
+    if args.no_assist:
+        mapper.assist = False
     src = make_source(args)
     fake = args.source == "fake"
     realtime = not (fake and args.headless)
@@ -149,6 +151,8 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
                     src.mirror = not src.mirror
                 elif k == "g":
                     mapper.toggle_grip_mode()
+                elif k == "a":
+                    mapper.assist = not mapper.assist
                 elif k == "h":
                     paused = True
                     mapper.home()
@@ -188,6 +192,7 @@ def main():
     ap.add_argument("--no-mirror", action="store_true", help="거울 모드 끄기")
     ap.add_argument("--grip", choices=["fist", "pinch"], default=None,
                     help="그리퍼 조종: fist 주먹 쥐기 / pinch 엄지-검지 집기 (기본은 config.py)")
+    ap.add_argument("--no-assist", action="store_true", help="맞추기 보조 끄기 (A 키로도 바꿈)")
     ap.add_argument("--headless", action="store_true", help="화면 없이 실행 (가짜 손 시험용)")
     args = ap.parse_args()
     run(args)

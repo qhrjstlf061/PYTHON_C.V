@@ -36,7 +36,19 @@ from common.teleop import HOME_TARGET
 from common.workspace import Workspace, to_cyl
 from cv.filters import OneEuro
 
-EDGE_M = 0.005      # 손이 가리키는 곳이 갈 수 있는 곳에서 이만큼 넘게 벗어나면 "가장자리" 표시
+EDGE_M = 0.005
+
+
+def assist_slots():
+    """맞추기 보조 자리 (회전, 거리): 블록 트레이 자리들과 탑 자리."""
+    slots = [(math.radians(y), C.TRAY_R) for y in C.TRAY_YAWS_DEG]
+    slots.append((math.radians(C.TOWER_YAW_DEG), C.TOWER_R))
+    return slots
+
+
+def smoothstep(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)      # 손이 가리키는 곳이 갈 수 있는 곳에서 이만큼 넘게 벗어나면 "가장자리" 표시
 
 
 def _map(x, src, dst):
@@ -84,6 +96,9 @@ class HandMapper:
         self._since = 0.0                         # 마지막 손 인식 뒤 지난 시간
         self._peak = 0.0                          # 최근 가장 빨랐던 손 목표 속도 (멈추는 중인지 알려고)
         self._still = list(self.cur)              # 멈춤 구간을 적용한 목표
+        self.assist = C.CV_ASSIST                 # 맞추기 보조 켜짐
+        self.slots = assist_slots()
+        self.locked = None                        # 보조가 끌어당기는 자리 번호 (화면 표시용)
 
     # ----- 기준 손 크기 -----
     def recalibrate(self):
@@ -205,7 +220,7 @@ class HandMapper:
     # ----- 제어 주기마다 -----
     def step(self, dt):
         """목표를 손이 가리키는 위치 쪽으로 속도 제한을 두고 옮기고 (x, y, z)를 돌려줌."""
-        goal = self.predicted(dt)
+        goal = self.assisted(self.predicted(dt))
         # 멈춤 구간: 목표가 정해진 점에서 CV_STILL_DEADBAND_M 넘게 멀어질 때만 따라감 (끈으로 끄는 것처럼)
         st = self._still
         d = [(goal[0] - st[0]) * max(goal[1], 0.05), goal[1] - st[1], goal[2] - st[2]]
@@ -244,6 +259,33 @@ class HandMapper:
             g.append(self.want[i] + max(-m, min(m, self.vel[i] * ahead)))
         g[1], g[2], _ = self.reach.nearest(g[1], g[2])
         return g
+
+    def assisted(self, g):
+        """맞추기 보조: 자리 가까이에서는 손 움직임을 덜 반영해서 자리 쪽으로 끌려가게 (회전, 거리만)."""
+        self.locked = None
+        if not self.assist:
+            return g
+        x, y = g[1] * math.cos(g[0]), g[1] * math.sin(g[0])
+        best = None
+        for i, (yaw, r) in enumerate(self.slots):
+            sx, sy = r * math.cos(yaw), r * math.sin(yaw)
+            d = math.hypot(x - sx, y - sy)
+            if d < C.CV_ASSIST_R_M and (best is None or d < best[0]):
+                best = (d, i, sx, sy)
+        if best is None:
+            return g
+        d, i, sx, sy = best
+        lo, hi = C.CV_ASSIST_FAST
+        hs = math.hypot(self.vel[0] * g[1], self.vel[1])        # 가로 속도만 (블록을 내리는 동안은 보조 유지)
+        w = 1.0 - smoothstep((hs - lo) / max(hi - lo, 1e-6))     # 옆으로 빨리 움직이면 보조 끔
+        if w <= 0:
+            return g
+        r_in = C.CV_ASSIST_LOCK_M
+        k = smoothstep((d - r_in) / max(C.CV_ASSIST_R_M - r_in, 1e-6))   # 0 = 자리에 딱, 1 = 손 그대로
+        k = w * k + (1 - w)
+        self.locked = i if k < 0.5 else None
+        nx, ny = sx + (x - sx) * k, sy + (y - sy) * k
+        return [math.atan2(ny, nx), math.hypot(nx, ny), g[2]]
 
     def _speed(self, r):
         return math.sqrt((self.vel[0] * r) ** 2 + self.vel[1] ** 2 + self.vel[2] ** 2)

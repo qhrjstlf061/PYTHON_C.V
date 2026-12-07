@@ -42,6 +42,7 @@ async function boot() {
   arm.resetBlocks();
   mapper = new HandMapper();
   applySens();
+  applyAssist();
   applyGripMode();
   view = new View($("three"), arm);
   buildReachBar();
@@ -107,6 +108,23 @@ if (params.get("sens") !== null && SENS[+params.get("sens")]) sensIdx = +params.
 function applySens() {
   if (mapper) mapper.rGain = C.CV_R_GAIN * SENS[sensIdx][1];
   $("bSens").textContent = `감도 ${SENS[sensIdx][0]}`;
+}
+
+// ---------------------------------------------------------------- 맞추기 보조 (블록 자리, 탑 자리에 딱 맞춰 줌)
+let assistOn = true;
+try { if (localStorage.getItem("assist") === "0") assistOn = false; } catch (e) { /* 무시 */ }
+if (params.get("assist") !== null) assistOn = params.get("assist") !== "0";
+
+function applyAssist() {
+  if (mapper) mapper.assist = assistOn && C.CV_ASSIST;
+  $("bAssist").textContent = assistOn ? "보조 켜짐" : "보조 꺼짐";
+  $("bAssist").classList.toggle("off", !assistOn);
+}
+
+function toggleAssist() {
+  assistOn = !assistOn;
+  try { localStorage.setItem("assist", assistOn ? "1" : "0"); } catch (e) { /* 무시 */ }
+  applyAssist();
 }
 
 // ---------------------------------------------------------------- 그리퍼 조종 방식 (주먹 / 집기)
@@ -229,7 +247,7 @@ function frame(nowMs) {
   }
   for (let i = 0; i < n; i++) controlTick();
 
-  view.render(tele.target);
+  view.render(tele.target, mapper.locked !== null);
   drawHud();
   if (state.mode) drawCam();
   requestAnimationFrame(frame);
@@ -277,6 +295,7 @@ function drawHud() {
   put("sPose", `회전 ${sgn >= 0 ? "+" : ""}${sgn.toFixed(0)}° · 거리 ${(r * 100).toFixed(1)} · 높이 ${(z * 100).toFixed(1)}cm`, "dim");
   if (!tele.ok) put("sArm", `팔: 한계 (${REASON[tele.reason] || tele.reason})`, "red");
   else if (mapper.edge) put("sArm", "팔: 가장자리 (더 못 가요)", "yellow");
+  else if (mapper.locked !== null) put("sArm", mapper.locked === mapper.slots.length - 1 ? "팔: 탑 위에 딱 맞춤" : "팔: 블록 자리에 딱 맞춤", "green");
   else put("sArm", "팔: 정상", "green");
 
   put("towerN", String(state.tower), "");
@@ -400,6 +419,7 @@ $("bBlocks").onclick = () => actions.blocks();
 $("bGrip").onclick = toggleGripMode;
 $("bFull").onclick = toggleFullscreen;
 $("bSens").onclick = cycleSens;
+$("bAssist").onclick = toggleAssist;
 if (!fsOk()) $("bFull").remove();             // 아이폰처럼 전체 화면을 못 하는 기기는 버튼 없음
 document.addEventListener("fullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });
 document.addEventListener("webkitfullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });
@@ -410,6 +430,7 @@ window.addEventListener("keydown", (e) => {
   const k = { c: "calib", " ": "pause", m: "mirror", h: "home", b: "blocks" }[e.key.toLowerCase()];
   if (k) { e.preventDefault(); actions[k](); }
   if (e.key.toLowerCase() === "g") toggleGripMode();
+  if (e.key.toLowerCase() === "a") toggleAssist();
 });
 
 function onResize() {

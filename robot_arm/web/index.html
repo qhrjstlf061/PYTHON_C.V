@@ -54,9 +54,9 @@
   #tower b { display: block; font-size: 2.429rem; line-height: 1.05; color: #ffc878; font-variant-numeric: tabular-nums; }
   #fps { font-size: 0.786rem; color: var(--dim); font-variant-numeric: tabular-nums; }
 
-  #reach { position: fixed; right: max(0.714rem, env(safe-area-inset-right)); bottom: calc(4.571rem + env(safe-area-inset-bottom)); height: 30vh; min-height: 12.143rem; width: 5.429rem; }
+  #reach { position: fixed; right: max(0.714rem, env(safe-area-inset-right)); bottom: calc(4.571rem + env(safe-area-inset-bottom)); height: 32vh; min-height: 14.3rem; width: 5.429rem; }
   #reach .title { position: absolute; top: 0.429rem; left: 0; right: 0; text-align: center; font-size: 0.786rem; color: var(--dim); }
-  #reach .track { position: absolute; top: 3.143rem; bottom: 4.1rem; right: 1rem; width: 0.857rem; border-radius: 0.429rem; background: #4a4f57; }
+  #reach .track { position: absolute; top: 3.143rem; bottom: 6.2rem; right: 1rem; width: 0.857rem; border-radius: 0.429rem; background: #4a4f57; }
   #reach .band { position: absolute; left: 0; right: 0; background: #4f9a5a; border-radius: 0.429rem; }
   #reach .mark { position: absolute; right: -0.286rem; width: 1.429rem; height: 0.143rem; background: #fff; }
   #reach .mark span { position: absolute; right: 1.714rem; top: -0.571rem; font-size: 0.786rem; white-space: nowrap; }
@@ -65,6 +65,7 @@
   #reach .sens { position: absolute; left: 0.3rem; right: 0.3rem; bottom: 0.3rem; height: 1.9rem; padding: 0; font: inherit;
     font-size: 0.75rem; color: var(--yellow); background: rgba(255,255,255,0.08); border: 1px solid var(--line); border-radius: 0.5rem; }
   #reach .sens:active { background: rgba(77, 163, 255, 0.35); }
+  #reach .sens.off { color: var(--dim); }
 
   #cam { position: fixed; left: var(--gap); bottom: calc(4.571rem + env(safe-area-inset-bottom));
     width: 38vw; aspect-ratio: 3 / 4; max-height: 42vh; overflow: hidden; border-radius: 0.857rem;
@@ -137,7 +138,8 @@
 <div id="reach" class="card">
   <div class="title">뻗는 거리</div>
   <span class="end" style="top:1.714rem">멀리</span>
-  <span class="end" style="bottom:2.55rem">가까이</span>
+  <span class="end" style="bottom:4.65rem">가까이</span>
+  <button class="sens" id="bAssist" style="bottom:2.4rem" title="맞추기 보조: 블록 자리나 탑 가까이 가면 그리퍼를 한가운데에 딱 맞춰 줌">보조 켜짐</button>
   <button class="sens" id="bSens" title="거리 감도: 손을 조금만 내밀어도 멀리 뻗게">감도 높게</button>
   <div class="track" id="reachTrack">
     <div class="band" id="reachBand"></div>

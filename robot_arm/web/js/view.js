@@ -109,7 +109,8 @@ export class View {
     cam.fov = portrait ? 65 : 45;
     const el = ((portrait ? -50 : -35) * Math.PI) / 180;
     const half = Math.atan(Math.tan(((cam.fov / 2) * Math.PI) / 180) * a);   // 가로 시야의 절반
-    const dist = Math.max(0.75, 0.31 / Math.tan(half));                      // 좌우 약 ±31cm가 보이게
+    const fit = 0.31 / Math.tan(half);                                       // 좌우 약 ±31cm가 보이는 거리
+    const dist = portrait ? Math.max(0.5, fit) : Math.max(0.75, fit);
     cam.position.set(this.lookat.x - dist * Math.cos(el), this.lookat.y, this.lookat.z - dist * Math.sin(el));
     this.fitOffset();
     this.controls.target.copy(this.lookat);

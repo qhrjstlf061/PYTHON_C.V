@@ -72,6 +72,7 @@ async function startCamera() {
     setMsg("손 인식 모델 불러오는 중… (처음 한 번은 10초쯤 걸릴 수 있어요)");
     await prepareTracker();
     state.mode = "camera";
+    keepAwake();
     mapper.recalibrate();
     $("start").style.display = "none";
     $("cam").style.display = "block";
@@ -92,6 +93,7 @@ async function startCamera() {
 function startFake(layers) {
   fake = new FakeHand(layers);
   state.mode = "fake";
+  keepAwake();
   state.simT = 0;
   lastSeq = -1;
   mapper.recalibrate();
@@ -99,6 +101,26 @@ function startFake(layers) {
   $("cam").style.display = "block";
   $("bMirror").disabled = true;
   sizeCam();
+}
+
+// ---------------------------------------------------------------- 태블릿: 화면 꺼짐 방지, 전체 화면
+let wakeLock = null;
+async function keepAwake() {
+  try {
+    if ("wakeLock" in navigator && document.visibilityState === "visible" && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    }
+  } catch (e) { /* 지원 안 하면 그냥 둠 */ }
+}
+document.addEventListener("visibilitychange", () => { if (state.mode) keepAwake(); });
+
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOk = () => document.fullscreenEnabled || document.webkitFullscreenEnabled;
+function toggleFullscreen() {
+  const de = document.documentElement;
+  if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
 }
 
 // ---------------------------------------------------------------- 매 화면
@@ -298,6 +320,10 @@ $("bPause").onclick = () => actions.pause();
 $("bMirror").onclick = () => actions.mirror();
 $("bHome").onclick = () => actions.home();
 $("bBlocks").onclick = () => actions.blocks();
+$("bFull").onclick = toggleFullscreen;
+if (!fsOk()) $("bFull").remove();             // 아이폰처럼 전체 화면을 못 하는 기기는 버튼 없음
+document.addEventListener("fullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });
+document.addEventListener("webkitfullscreenchange", () => { $("bFull").textContent = fsEl() ? "창 모드" : "전체 화면"; });
 $("bCamera").onclick = startCamera;
 $("bFake").onclick = () => startFake(3);
 window.addEventListener("keydown", (e) => {

@@ -19,7 +19,7 @@ const state = { ready: false, mode: null, paused: false, mirror: true, tower: 0,
 window.__robot = state;   // 자동 시험에서 읽음
 
 let arm, tele, mapper, view, tracker = null, trackerPromise = null, fake = null;
-let lastObs = null, lastSeq = -1, lastVideoTime = -1, detFps = 0, tDetPrev = null;
+let lastObs = null, lastSeq = -1, lastVideoTime = -1, detFps = 0, tDetPrev = null, detMs = 0;
 let acc = 0, lastNow = null;
 
 function setMsg(text, err = false) {
@@ -52,7 +52,7 @@ async function boot() {
 
 function prepareTracker() {
   if (!trackerPromise) {
-    trackerPromise = HandTracker.create((s) => setMsg(s)).then((t) => (tracker = t));
+    trackerPromise = HandTracker.create((s) => setMsg(s)).then((t) => { state.where = t.where; return (tracker = t); });
     trackerPromise.catch(() => { trackerPromise = null; });
   }
   return trackerPromise;
@@ -197,20 +197,26 @@ function controlTick() {
   if (state.ticks % 10 === 0) state.tower = arm.towerHeight();
 }
 
+let drawFps = 0;
 function frame(nowMs) {
   const now = nowMs / 1000;
   const dt = lastNow === null ? 0 : now - lastNow;
   lastNow = now;
+  if (dt > 0) drawFps += 0.05 * (1 / dt - drawFps);
 
   if (state.mode === "camera" && tracker) {
     const video = $("video");
-    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+    if (video.readyState >= 2 && video.currentTime !== lastVideoTime && !tracker.busy) {
       lastVideoTime = video.currentTime;
-      const obs = tracker.process(video, now, state.mirror);
-      lastObs = obs;
-      if (!state.paused) mapper.update(obs, now);
+      tracker.request(video, now, state.mirror);       // 작업자에서 인식 (결과는 나중에 take로)
+    }
+    const res = tracker.take();
+    if (res) {
+      lastObs = res.obs;
+      if (!state.paused) mapper.update(res.obs, res.t);
       if (tDetPrev !== null) detFps += 0.1 * (1 / Math.max(now - tDetPrev, 1e-3) - detFps);
       tDetPrev = now;
+      detMs += 0.1 * (res.ms - detMs);
     }
   }
 
@@ -256,6 +262,7 @@ function drawHud() {
   if (!state.mode) put("sHand", "시작 버튼을 누르세요", "big dim");
   else if (!mapper.seen) put("sHand", "손을 카메라에 보여주세요", "big red");
   else if (mapper.calibrating) put("sHand", `${fakeTag}가만히… 손 크기 재는 중 ${Math.round(mapper.calibProgress * 100)}%`, "big yellow");
+  else if (state.mode === "camera" && lastObs && outside(lastObs)) put("sHand", outside(lastObs), "big yellow");
   else put("sHand", `${fakeTag}손 인식 중`, "big green");
 
   const closed = mapper.grip > 0.5;
@@ -273,7 +280,8 @@ function drawHud() {
   else put("sArm", "팔: 정상", "green");
 
   put("towerN", String(state.tower), "");
-  put("fps", state.mode === "camera" ? `손 인식 ${detFps.toFixed(0)} fps` : "", "");
+  state.drawFps = drawFps; state.detFps = detFps; state.detMs = detMs;
+  put("fps", state.mode === "camera" ? `화면 ${drawFps.toFixed(0)} · 손 ${detFps.toFixed(0)} fps` : "", "");
   $("pausedTag").style.display = state.paused ? "block" : "none";
   $("bPause").textContent = state.paused ? "계속" : "멈춤";
   $("bPause").classList.toggle("on", state.paused);
@@ -288,6 +296,15 @@ function drawHud() {
     bandEl.style.height = `${barPct(band[0]) - barPct(band[1])}%`;
   } else bandEl.style.display = "none";
   $("reachCur").style.top = `${barPct(mapper.cur[1])}%`;
+}
+
+// 손바닥이 조종 네모 밖에 있으면 어느 쪽으로 옮기라고 알려 줌 (네모 밖은 더 움직여도 로봇이 안 움직임)
+function outside(o) {
+  const m = 0.02;
+  if (o.v > C.CV_V_RANGE[1] + m) return "손을 조금 올려 주세요 (네모 아래로 나감)";
+  if (o.v < C.CV_V_RANGE[0] - m) return "손을 조금 내려 주세요 (네모 위로 나감)";
+  if (o.u < C.CV_U_RANGE[0] - m || o.u > C.CV_U_RANGE[1] + m) return "손을 가운데 쪽으로 (네모 옆으로 나감)";
+  return "";
 }
 
 function barPct(r) {
@@ -330,8 +347,9 @@ function drawCam() {
   if (state.mode === "fake") { g.fillStyle = "#24282f"; g.fillRect(0, 0, w, h); }
   const s = w / 300;
   // 조종 영역: 이 사각형 안에서 손을 움직이면 로봇 작업 범위 전체를 씀
-  g.strokeStyle = "rgba(255,255,255,0.45)";
-  g.lineWidth = 1.5 * s;
+  const out = state.mode === "camera" && lastObs && outside(lastObs);
+  g.strokeStyle = out ? "#ffd23f" : "rgba(255,255,255,0.6)";
+  g.lineWidth = (out ? 3 : 2) * s;
   g.setLineDash([6 * s, 5 * s]);
   g.strokeRect(C.CV_U_RANGE[0] * w, C.CV_V_RANGE[0] * h, (C.CV_U_RANGE[1] - C.CV_U_RANGE[0]) * w, (C.CV_V_RANGE[1] - C.CV_V_RANGE[0]) * h);
   g.setLineDash([]);

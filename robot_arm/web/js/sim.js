@@ -92,7 +92,10 @@ export class SimArm {
   // 탑 자리 위에 서 있는 블록 층수
   towerHeight() {
     const [tx, ty] = C.TOWER_XY;
+    const g = this.gripPoint();
+    const holding = this.servos[5].out > 0.5;
     const zs = this.blockPositions()
+      .filter((p) => !(holding && Math.hypot(p[0] - g[0], p[1] - g[1], p[2] - g[2]) < C.BLOCK * 0.75))   // 쥐고 있는 블록은 안 셈
       .filter((p) => Math.hypot(p[0] - tx, p[1] - ty) < C.BLOCK * 0.6)
       .map((p) => p[2] - C.PAD_HEIGHT)
       .sort((a, b) => a - b);

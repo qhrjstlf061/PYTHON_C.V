@@ -145,8 +145,12 @@ class SimArm:
     def tower_height(self):
         """탑 자리 위에 서 있는 블록 층수 (블록 중심이 탑 자리 근처이고 정지해 있는 것)."""
         tx, ty = C.TOWER_XY
+        gp = self.grip_point()
+        holding = self.servos[5].out > 0.5
         zs = []
         for i, p in enumerate(self.block_positions()):
+            if holding and np.linalg.norm(p - gp) < C.BLOCK * 0.75:
+                continue                    # 그리퍼에 쥐고 있는 블록은 안 셈
             if math.hypot(p[0] - tx, p[1] - ty) < C.BLOCK * 0.6:
                 zs.append(p[2] - C.PAD_HEIGHT)
         zs.sort()

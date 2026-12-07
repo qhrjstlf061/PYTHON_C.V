@@ -301,8 +301,76 @@ export function obsFromLandmarks(landmarks, world, w, h, mirror) {
 export const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 export const VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3";
 
+// 손 인식기. 작업자(handworker.js)에서 돌리고, 안 되는 브라우저면 화면과 같은 곳에서 돌림.
+//   request(video, t, mirror): 지금 영상 한 장을 인식 시작 (바쁘면 false)
+//   take(): 새 결과 {obs, t, ms}가 있으면 돌려줌, 없으면 null
 export class HandTracker {
   static async create(onStatus = () => {}) {
+    const noWorker = new URLSearchParams(location.search).get("worker") === "0";   // ?worker=0 이면 예전처럼 화면 쪽에서
+    try {
+      if (!noWorker) return await WorkerTracker.create();
+    } catch (e) {
+      console.warn("작업자에서 손 인식을 못 해서 화면 쪽에서 합니다:", e);
+      return await MainTracker.create(onStatus);
+    }
+    return await MainTracker.create(onStatus);
+  }
+}
+
+class WorkerTracker {
+  static create() {
+    return new Promise((resolve, reject) => {
+      const w = new Worker(new URL("./handworker.js", import.meta.url), { type: "module" });
+      const fail = (err) => { clearTimeout(timer); w.terminate(); reject(err); };
+      const timer = setTimeout(() => fail(new Error("손 인식 준비 시간 초과")), 90000);
+      w.onerror = (e) => fail(new Error(e.message || "worker error"));
+      w.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === "error") fail(new Error(m.message));
+        else if (m.type === "ready") {
+          clearTimeout(timer);
+          const t = new WorkerTracker(w, m.delegate);
+          w.onmessage = (ev) => t.onResult(ev.data);
+          resolve(t);
+        }
+      };
+      w.postMessage({ type: "init", vision: VISION_URL, model: MODEL_URL });
+    });
+  }
+
+  constructor(w, delegate) {
+    this.w = w;
+    this.where = `작업자 ${delegate}`;
+    this.busy = false;
+    this.result = null;
+  }
+
+  request(video, t, mirror) {
+    if (this.busy) return false;
+    this.busy = true;
+    const w = video.videoWidth, h = video.videoHeight;
+    createImageBitmap(video).then((bitmap) => {
+      this.w.postMessage({ type: "frame", bitmap, t, w, h, mirror }, [bitmap]);
+    }, () => { this.busy = false; });
+    return true;
+  }
+
+  onResult(m) {
+    if (m.type !== "result") return;
+    this.busy = false;
+    const obs = m.hand ? obsFromLandmarks(m.hand.landmarks, m.hand.world, m.w, m.h, m.mirror) : null;
+    this.result = { obs, t: m.t, ms: m.ms };
+  }
+
+  take() {
+    const r = this.result;
+    this.result = null;
+    return r;
+  }
+}
+
+class MainTracker {
+  static async create(onStatus) {
     const vision = await import(`${VISION_URL}/vision_bundle.mjs`);
     const files = await vision.FilesetResolver.forVisionTasks(`${VISION_URL}/wasm`);
     const opts = (delegate) => ({
@@ -313,29 +381,39 @@ export class HandTracker {
       minHandPresenceConfidence: 0.5,
       minTrackingConfidence: 0.5,
     });
-    let lm;
+    const t = new MainTracker();
     try {
-      lm = await vision.HandLandmarker.createFromOptions(files, opts("GPU"));
+      t.lm = await vision.HandLandmarker.createFromOptions(files, opts("GPU"));
+      t.where = "화면 GPU";
     } catch (e) {
       onStatus("GPU를 못 써서 CPU로 손 인식을 해요 (조금 느릴 수 있어요)");
-      lm = await vision.HandLandmarker.createFromOptions(files, opts("CPU"));
+      t.lm = await vision.HandLandmarker.createFromOptions(files, opts("CPU"));
+      t.where = "화면 CPU";
     }
-    const t = new HandTracker();
-    t.lm = lm;
     return t;
   }
 
   constructor() {
     this.lm = null;
     this.lastMs = -1;
+    this.busy = false;
+    this.result = null;
   }
 
-  // 영상 한 장 -> obs 또는 null
-  process(video, tSec, mirror) {
-    const ms = Math.max(Math.round(tSec * 1000), this.lastMs + 1);   // 시간은 계속 늘어나야 함
+  request(video, t, mirror) {
+    const t0 = performance.now();
+    const ms = Math.max(Math.round(t * 1000), this.lastMs + 1);   // 시간은 계속 늘어나야 함
     this.lastMs = ms;
     const res = this.lm.detectForVideo(video, ms);
-    if (!res.landmarks || !res.landmarks.length) return null;
-    return obsFromLandmarks(res.landmarks[0], res.worldLandmarks[0], video.videoWidth, video.videoHeight, mirror);
+    const obs = res.landmarks && res.landmarks.length
+      ? obsFromLandmarks(res.landmarks[0], res.worldLandmarks[0], video.videoWidth, video.videoHeight, mirror) : null;
+    this.result = { obs, t, ms: performance.now() - t0 };
+    return true;
+  }
+
+  take() {
+    const r = this.result;
+    this.result = null;
+    return r;
   }
 }

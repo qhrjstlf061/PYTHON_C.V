@@ -21,7 +21,7 @@ export class View {
   constructor(canvas, arm) {
     this.arm = arm;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // 너무 높으면 태블릿 GPU가 손 인식과 나눠 쓰느라 느려짐
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
@@ -99,6 +99,12 @@ export class View {
     const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
     this.drop = new THREE.Line(lineGeo, new THREE.LineDashedMaterial({ color: 0xffd23f, dashSize: 0.008, gapSize: 0.006 }));
     this.scene.add(this.drop);
+    // 바닥에 그리퍼 바로 아래 위치 표시 (탑이나 블록 위에 맞추기 쉽게)
+    //   블록(4cm)보다 조금 크게, 탑이나 팔에 가려도 보이게 맨 위에 그림
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.025, 0.029, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthTest: false, depthWrite: false }));
+    this.ring.renderOrder = 9;
+    this.scene.add(this.ring);
   }
 
   home() {
@@ -152,6 +158,7 @@ export class View {
       pos.setXYZ(1, target[0], target[1], 0.001);
       pos.needsUpdate = true;
       this.drop.computeLineDistances();
+      this.ring.position.set(target[0], target[1], 0.0015);
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);

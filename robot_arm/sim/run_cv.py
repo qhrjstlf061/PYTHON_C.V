@@ -29,6 +29,8 @@
   python sim/run_cv.py --video hand.mp4   # 녹화한 영상으로
   python sim/run_cv.py --source fake      # 웹캠 없이 가짜 손으로 시험 (3층 쌓기)
   python sim/run_cv.py --real             # 실제 로봇 (아두이노 자동으로 찾기, --real COM5 처럼 직접도 가능)
+  python sim/run_cv.py --real --top 192.168.0.10   # + 위 카메라(태블릿)로 블록을 찾아 그 블록에 맞춰 줌
+                                                  (먼저 sim/top_setup.py 로 맞추기. 왼쪽 아래에 위에서 본 지도)
 실제 로봇일 때 MuJoCo 화면은 "로봇이 지금 하려는 자세"를 보여 줍니다 (블록은 실제와 상관없음).
 끌 때는 H로 대기 자세로 보낸 뒤 Q. 프로그램이 꺼져도 로봇은 마지막 자세 그대로 힘을 주고 있습니다.
 macOS에서는 python 대신 mjpython으로 실행해야 합니다.
@@ -49,6 +51,7 @@ from common.teleop import Teleop  # noqa: E402
 from cv.hand_mapping import HandMapper  # noqa: E402
 from cv.hud import draw_hud  # noqa: E402
 from cv.sources import CameraError, FakeHand, TrackedCamera  # noqa: E402
+from cv import top_view  # noqa: E402
 from sim.sim_arm import SimArm, DT_CTRL  # noqa: E402
 
 WIN = "camera"
@@ -103,6 +106,7 @@ def run(args):
         mapper.grip_mode = args.grip
     if args.no_assist:
         mapper.assist = False
+    top = make_top(args, arm, mapper)
     src = make_source(args)
     fake = args.source == "fake"
     realtime = not (fake and args.headless) or args.real is not None
@@ -119,8 +123,10 @@ def run(args):
             viewer.cam.lookat[:] = (0.15, 0.0, 0.08)
             viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 0.75, 0, -35
         try:
-            return _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show)
+            return _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top)
         finally:
+            if top is not None:
+                top.stop()
             if hasattr(arm, "close"):
                 arm.close()
 
@@ -144,7 +150,44 @@ def _set_prop(prop, value):
         pass
 
 
-def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
+def make_top(args, arm, mapper):
+    """--top: 위 카메라로 찾은 블록을 맞추기 보조 자리로."""
+    if not args.top:
+        return None
+    path = args.top_calib or top_view.CALIB_PATH
+    if not os.path.exists(path):
+        sys.exit(f"위 카메라 맞추기 파일이 없습니다: {path}\n"
+                 "  먼저  python launcher.py sim/top_setup.py --real --top <주소>  로 맞추기를 하세요.")
+    model = top_view.TopModel.load(path)
+    if args.top == "sim":
+        if args.real is not None:
+            sys.exit("--top sim 은 시뮬레이션 로봇으로만 됩니다 (--real 빼기)")
+        top_view.sim_paper_scene(arm.model)
+        top = top_view.TopView(None, model=model, cam=top_view.SimTopCam(arm.model, arm.data))
+    else:
+        top = top_view.TopView(args.top, model=model)
+        print(f"위 카메라: {top.cam.src}")
+    mapper.slot_kind = "top"
+    mapper.slots = []
+    mapper.assist = not args.no_assist
+    return top
+
+
+def _top_update(top, tele, mapper):
+    holding = tele.grip > 0.5
+    x, y, z = tele.target
+    top.poll((x * 100, y * 100, (z + C.BLOCK / 2) * 100), holding)
+    # 블록을 들고 있을 때는 보조 안 함 (탑 위는 위 카메라 원근 때문에 위치가 틀어짐)
+    mapper.slots = [] if holding else top.slots()
+
+
+def _top_info(top, tele, mapper):
+    x, y, _ = tele.target
+    return dict(map=top.model.last_map, blocks=top.blocks_cm(), grip=(x * 100, y * 100),
+                locked=None if tele.grip > 0.5 else mapper.locked, status=getattr(top.cam, "status", "ok"))
+
+
+def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top=None):
     paused = False
     last_seq = -1
     obs = frame = None
@@ -163,6 +206,8 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
                 if not paused:
                     mapper.update(obs, t_obs)
 
+            if top is not None:
+                _top_update(top, tele, mapper)
             x, y, z = mapper.step(DT_CTRL)
             tele.set_target(x, y, z)
             tele.grip = mapper.grip
@@ -177,7 +222,8 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
             if show and tick % 2 == 0:
                 robot = arm.status() if hasattr(arm, "status") else None
                 cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.tower_height(), paused, src.fps,
-                                         robot=robot))
+                                         robot=robot,
+                                         top=None if top is None else _top_info(top, tele, mapper)))
                 if not on_top:
                     _set_prop(getattr(cv2, "WND_PROP_TOPMOST", -1), 1)   # 3D 화면보다 앞에
                     on_top = True
@@ -248,6 +294,9 @@ def main():
     ap.add_argument("--headless", action="store_true", help="화면 없이 실행 (가짜 손 시험용)")
     ap.add_argument("--real", nargs="?", const="auto", default=None, metavar="PORT",
                     help="실제 로봇으로 (포트를 안 쓰면 아두이노를 자동으로 찾음, 예: --real COM5)")
+    ap.add_argument("--top", default=None, metavar="ADDR",
+                    help="위 카메라(태블릿)로 블록 찾기: IP Webcam 앱의 IP (예: 192.168.0.10), 주소, 카메라 번호, sim")
+    ap.add_argument("--top-calib", default=None, help="위 카메라 맞추기 파일 (기본: robot_arm/top_calib.json)")
     args = ap.parse_args()
     run(args)
 

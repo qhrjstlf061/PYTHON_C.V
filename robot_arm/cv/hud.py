@@ -68,7 +68,10 @@ def _status_lines(mapper, tele, tower, robot=None):
     if not mapper.assist:
         lines.append(("ASSIST: off (A)", (170, 170, 170)))
     elif mapper.locked is not None:
-        what = "tower" if mapper.locked == len(mapper.slots) - 1 else f"block spot {mapper.locked + 1}"
+        if getattr(mapper, "slot_kind", "board") == "top":
+            what = f"block {mapper.locked + 1}"
+        else:
+            what = "tower" if mapper.locked == len(mapper.slots) - 1 else f"block spot {mapper.locked + 1}"
         lines.append((f"ASSIST: locked on {what}", GREEN))
     else:
         lines.append(("ASSIST: on", WHITE))
@@ -108,7 +111,28 @@ def _reach_bar(img, mapper):
     cv2.rectangle(img, (bx - 3, y - 4), (bx + 17, y + 4), YELLOW, -1)
 
 
-def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE, robot=None):
+def _top_map(img, top):
+    """왼쪽 아래: 위 카메라로 본 지도 (블록 = 초록 네모, 그리퍼 = 노란 점)."""
+    from cv.top_view import draw_map
+    h, w = img.shape[:2]
+    mw = int(w * 0.38)
+    mp = top.get("map")
+    scale = mw / (mp.shape[1] if mp is not None else 360)
+    m = draw_map(mp, top.get("blocks", []), grip_xy=top.get("grip"), locked=top.get("locked"), scale=scale)
+    mh, mw = m.shape[:2]
+    x0, y1 = 6, h - 30
+    y0 = y1 - mh
+    if y0 < 0:
+        return
+    img[y0:y1, x0:x0 + mw] = m
+    cv2.rectangle(img, (x0 - 1, y0 - 1), (x0 + mw, y1), (200, 200, 200), 1)
+    s = f"TOP CAM: {len(top.get('blocks', []))} blocks"
+    if top.get("status", "ok") != "ok":
+        s = f"TOP CAM: {top['status']}"
+    _text(img, s, (x0 + 4, y0 + 16), YELLOW if top.get("status", "ok") != "ok" else WHITE, 0.45)
+
+
+def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE, robot=None, top=None):
     if frame is None:
         img = np.full((size[1], size[0], 3), 45, np.uint8)
     else:
@@ -136,6 +160,8 @@ def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE,
         y += 26
 
     _reach_bar(img, mapper)
+    if top is not None:
+        _top_map(img, top)
 
     s = f"{fps:.0f} fps"
     _shade(img, w - 64, 0, w, 24)

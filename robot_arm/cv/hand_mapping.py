@@ -98,6 +98,7 @@ class HandMapper:
         self._still = list(self.cur)              # 멈춤 구간을 적용한 목표
         self.assist = C.CV_ASSIST                 # 맞추기 보조 켜짐
         self.slots = assist_slots()
+        self.slot_kind = "board"                  # "board" 판 위 고정 자리 / "top" 위 카메라가 찾은 블록
         self.speed = C.CV_SPEED                   # 따라가는 속도 배율 ([ / ] 키)
         self.locked = None                        # 보조가 끌어당기는 자리 번호 (화면 표시용)
 

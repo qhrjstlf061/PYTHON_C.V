@@ -98,7 +98,7 @@ WRIST_RANGE = {False: (-25, 90), True: (-90, 25)}
 # 실제 로봇 캘리브레이션 (firmware/servo_center 로 잰 값)
 #   zero_us : 관절 0도일 때 펄스. 있으면 위의 조립 규칙 대신 이 값을 씀
 #             팔꿈치: 아래팔이 위팔과 일직선 / 손목 상하: 그리퍼가 아래팔과 일직선
-#   팔꿈치는 펄스가 커지면 뒤로 젖혀짐 (direction -1)
+#   팔꿈치는 펄스가 커지면 뒤로 젖혀짐 (direction -1). 일직선 1900, 앞으로 120도까지 굽힘
 #   그리퍼: 500 가장 벌어짐, 1250 다 닫힘. 블록은 950에서 잡힘 -> 열림 700, 잡기 1000
 SERVOS = {
     "base_yaw":    dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
@@ -107,7 +107,7 @@ SERVOS = {
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     "elbow":       dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
                         travel_deg=180, direction=-1, trim_us=0, limit_deg=(-60, 120),
-                        zero_us=1816),
+                        zero_us=1900),   # 혼을 앞으로 3칸 옮긴 뒤 잰 값
     "wrist_pitch": dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=WRIST_RANGE[WRIST_FLIPPED],
                         zero_us=1460),

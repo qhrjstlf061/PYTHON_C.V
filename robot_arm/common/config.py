@@ -241,7 +241,8 @@ CV_STILL_DEADBAND_M = 0.002
 #   손이 가리키는 곳이 자리에서 CV_ASSIST_LOCK_M 안이면 그리퍼를 자리 한가운데에 딱 맞춤 (손이 조금 흔들려도 그대로),
 #   CV_ASSIST_R_M까지는 점점 손이 가리키는 곳으로 돌아감. 가로(회전, 거리)만, 높이는 손 그대로.
 #   손을 옆으로 빨리 움직이면(CV_ASSIST_FAST 사이에서 점점) 보조를 끔: 지나가는 길에 걸리지 않게 (위아래 속도는 안 봄)
-CV_ASSIST = True
+#   실제 부스에서는 블록을 정해진 자리에 두지 않아서 기본은 꺼 둠 (자리가 없는 곳으로 끌려가면 오히려 집기 어려움). A 키로 켤 수 있음
+CV_ASSIST = False
 CV_ASSIST_LOCK_M = 0.015
 CV_ASSIST_R_M = 0.035
 CV_ASSIST_FAST = (0.08, 0.20)        # m/s

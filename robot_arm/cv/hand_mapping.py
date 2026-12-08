@@ -98,6 +98,7 @@ class HandMapper:
         self._still = list(self.cur)              # 멈춤 구간을 적용한 목표
         self.assist = C.CV_ASSIST                 # 맞추기 보조 켜짐
         self.slots = assist_slots()
+        self.speed = C.CV_SPEED                   # 따라가는 속도 배율 ([ / ] 키)
         self.locked = None                        # 보조가 끌어당기는 자리 번호 (화면 표시용)
 
     # ----- 기준 손 크기 -----
@@ -105,6 +106,12 @@ class HandMapper:
         self.size0 = None
         self._calib = []
         self._size_off = 0.0
+
+    def change_speed(self, d):
+        """속도 배율을 한 단계 바꿈 (d = +1 빠르게, -1 느리게)."""
+        steps = C.CV_SPEED_STEPS
+        i = min(range(len(steps)), key=lambda j: abs(steps[j] - self.speed))
+        self.speed = steps[max(0, min(len(steps) - 1, i + d))]
 
     def toggle_grip_mode(self):
         self.grip_mode = "pinch" if self.grip_mode == "fist" else "fist"
@@ -231,7 +238,7 @@ class HandMapper:
             st[1] += d[1] * f
             st[2] += d[2] * f
         for i, k in enumerate(("yaw", "r", "z")):
-            lim = C.CV_RATE[k] * dt
+            lim = C.CV_RATE[k] * self.speed * dt
             self.cur[i] += max(-lim, min(lim, st[i] - self.cur[i]))
         # 가는 길이 갈 수 없는 영역을 살짝 지나갈 때도 가장자리를 따라가게
         self.cur[1], self.cur[2], _ = self.reach.nearest(self.cur[1], self.cur[2])

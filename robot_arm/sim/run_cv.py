@@ -19,6 +19,8 @@
   Space   : 조종 멈춤 / 다시 시작 (로봇은 그 자리에 멈춰 있음)
   M       : 좌우 거울 모드 켜기 / 끄기
   G       : 그리퍼 조종 바꾸기 (주먹 쥐기 <-> 엄지-검지 집기)
+  [ / ]   : 로봇이 따라가는 속도 느리게 / 빠르게 (기본 50%, config.py CV_SPEED)
+  F       : 카메라 화면 전체 화면 켜기 / 끄기
   H       : 멈추고 대기 자세로    B : 블록 다시 놓기    Q / Esc : 종료
 
 실행 (robot_arm 폴더에서)
@@ -110,7 +112,7 @@ def run(args):
     if show:
         import mujoco.viewer
         viewer_ctx = mujoco.viewer.launch_passive(arm.model, arm.data)
-        cv2.namedWindow(WIN, cv2.WINDOW_AUTOSIZE)
+        _open_window()
     with viewer_ctx as viewer:
         if viewer is not None:
             # 로봇 뒤에서 앞을 보는 시점: 화면 오른쪽 = 로봇 오른쪽 = 내 손 오른쪽
@@ -123,6 +125,25 @@ def run(args):
                 arm.close()
 
 
+def _open_window():
+    """카메라 창: 크게, 화면 왼쪽 위에 (3D 화면에 가려지지 않게 맨 앞에 두는 것은 첫 화면을 띄운 뒤)."""
+    cv2.namedWindow(WIN, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
+    _window_size()
+    cv2.moveWindow(WIN, 0, 0)
+
+
+def _window_size():
+    w, h = C.CV_FRAME_SIZE
+    cv2.resizeWindow(WIN, int(w * C.CV_WINDOW_SCALE), int(h * C.CV_WINDOW_SCALE))
+
+
+def _set_prop(prop, value):
+    try:
+        cv2.setWindowProperty(WIN, prop, value)
+    except (cv2.error, AttributeError):
+        pass
+
+
 def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
     paused = False
     last_seq = -1
@@ -130,6 +151,8 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
     tick = 0
     t0 = time.perf_counter()
     next_t = t0
+    on_top = False
+    full = False
     try:
         while True:
             t = (time.perf_counter() - t0) if realtime else tick * DT_CTRL
@@ -155,6 +178,9 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
                 robot = arm.status() if hasattr(arm, "status") else None
                 cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.tower_height(), paused, src.fps,
                                          robot=robot))
+                if not on_top:
+                    _set_prop(getattr(cv2, "WND_PROP_TOPMOST", -1), 1)   # 3D 화면보다 앞에
+                    on_top = True
                 key = cv2.waitKey(1) & 0xFF
                 k = chr(key).lower() if key < 128 else ""
                 if key == 27 or k == "q":
@@ -174,6 +200,15 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
                     mapper.home()
                 elif k == "b":
                     arm.reset_blocks()
+                elif k == "[":
+                    mapper.change_speed(-1)
+                elif k == "]":
+                    mapper.change_speed(+1)
+                elif k == "f":
+                    full = not full
+                    _set_prop(cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN if full else cv2.WINDOW_NORMAL)
+                    if not full:
+                        _window_size()
 
             if fake and src.ended:
                 break

@@ -12,7 +12,7 @@ from common import config as C
 from cv.hand_tracker import draw_hand
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
-KEYS_HELP = "C recalib  Space pause  M mirror  G fist/pinch  A assist  H home  B blocks  Q quit"
+KEYS_HELP = "C recalib  Space pause  M mirror  G fist/pinch  A assist  H home  B blocks  Q quit  [ ] speed  F full"
 
 WHITE = (235, 235, 235)
 GRAY = (170, 170, 170)
@@ -72,6 +72,7 @@ def _status_lines(mapper, tele, tower, robot=None):
         lines.append((f"ASSIST: locked on {what}", GREEN))
     else:
         lines.append(("ASSIST: on", WHITE))
+    lines.append((f"SPEED: {mapper.speed * 100:.0f}%  ([ slower / ] faster)", WHITE))
     if robot is not None:
         text, ok = robot
         lines.append((f"ROBOT: {text}", GREEN if ok else RED))

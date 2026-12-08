@@ -4,14 +4,14 @@
 
 #define FW_NAME "robot_arm"
 #define FW_VERSION 1
-#define CONFIG_ID "83f5"
+#define CONFIG_ID "605e"
 
 const uint8_t N_JOINTS = 6;
 // "base_yaw", "shoulder", "elbow", "wrist_pitch", "wrist_roll", "gripper"
 const uint8_t PINS[N_JOINTS] = {3, 5, 6, 9, 10, 11};
 // 관절별 허용 펄스 범위 (us). 이 밖의 값은 잘라서 씀
-const int US_LO[N_JOINTS] = {500, 500, 567, 500, 500, 700};
-const int US_HI[N_JOINTS] = {2500, 2500, 2500, 1737, 2500, 1000};
+const int US_LO[N_JOINTS] = {500, 500, 567, 500, 500, 500};
+const int US_HI[N_JOINTS] = {2500, 2500, 2500, 1737, 2500, 1250};
 const int US_MIN = 500, US_MAX = 2500;   // 이 밖의 값이 오면 묶음 전체를 버림
 
 // 동작 다듬기 (common/motion.py 와 같은 계산)

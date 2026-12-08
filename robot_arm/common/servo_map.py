@@ -18,6 +18,8 @@ def us_limits(name):
     """소프트웨어 각도 제한을 펄스 범위로 바꾼 값."""
     s = C.SERVOS[name]
     if name == "gripper":
+        if "us_range" in s:
+            return tuple(s["us_range"])
         return min(s["open_us"], s["close_us"]), max(s["open_us"], s["close_us"])
     a = angle_to_us(name, math.radians(s["limit_deg"][0]), clamp=False)
     b = angle_to_us(name, math.radians(s["limit_deg"][1]), clamp=False)

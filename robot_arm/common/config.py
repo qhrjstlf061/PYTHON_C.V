@@ -99,7 +99,7 @@ WRIST_RANGE = {False: (-25, 90), True: (-90, 25)}
 #   zero_us : 관절 0도일 때 펄스. 있으면 위의 조립 규칙 대신 이 값을 씀
 #             팔꿈치: 아래팔이 위팔과 일직선 / 손목 상하: 그리퍼가 아래팔과 일직선
 #   팔꿈치는 펄스가 커지면 뒤로 젖혀짐 (direction -1). 일직선 1900, 앞으로 120도까지 굽힘
-#   그리퍼: 500 가장 벌어짐, 1250 다 닫힘. 블록은 950에서 잡힘 -> 열림 700, 잡기 1000
+#   그리퍼: 500 가장 벌어짐, 1250 다 닫힘. 블록은 950에서 잡힘 -> 열림 600, 잡기 1000
 SERVOS = {
     "base_yaw":    dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
@@ -114,9 +114,12 @@ SERVOS = {
     "wrist_roll":  dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     # 그리퍼는 각도 대신 "열림(open_us) ~ 닫힘(close_us)" 두 값으로 다룸
+    #   us_range: 펌웨어가 허용하는 범위 (500 가장 벌어짐 ~ 1250 다 닫힘).
+    #             열림/닫힘 값은 이 안에서 config.py만 고치면 되고 아두이노는 다시 업로드 안 해도 됨
+    #   열림 600: 700에서는 블록 옆 여유가 좁아서 집기 어려웠음 -> 더 벌림
     "gripper":     dict(model="MG996R", speed=6.2, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, center_us=1500,
-                        open_us=700, close_us=1000),
+                        open_us=600, close_us=1000, us_range=(500, 1250)),
 }
 
 

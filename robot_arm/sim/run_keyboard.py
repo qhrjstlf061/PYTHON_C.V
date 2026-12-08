@@ -13,6 +13,9 @@
 공통
   Tab   : 위치 모드 <-> 관절 모드      [ / ] : 이동 간격 줄이기 / 늘리기
   H     : 대기 자세          B : 블록 다시 놓기       Q / Esc : 종료
+  T     : 블록 자리 안내. 누를 때마다 트레이 1~7번 자리 -> 탑 자리 순서로 그리퍼가 가서 내려감
+          (실제 로봇: 벌린 손가락 사이에 블록을 놓으면 손 따라하기의 맞추기 보조 자리와 딱 맞음.
+           탑 자리는 손가락 사이 바닥에 테이프로 표시)
 
 실제 로봇:  python sim/run_keyboard.py --real   (또는 --real COM5)
   MuJoCo 화면은 "로봇이 지금 하려는 자세"를 보여 줌. 관절 모드로 서보 방향 확인할 때 좋음.
@@ -36,10 +39,47 @@ from common import config as C  # noqa: E402
 from common import kinematics as K  # noqa: E402
 from common import servo_map as S  # noqa: E402
 from common.teleop import Teleop  # noqa: E402
+from common.workspace import to_cyl  # noqa: E402
+from cv.hand_mapping import assist_slots  # noqa: E402
 from sim.sim_arm import SimArm, DT_CTRL  # noqa: E402
 
 STEPS = [0.002, 0.005, 0.01, 0.02]
 JOINT_LABELS = ["1 base", "2 shoulder", "3 elbow", "4 wrist pitch", "5 wrist roll", "6 gripper"]
+# 블록 자리 안내 (T): 위로 올라갔다가 -> 옆으로 -> 내려감 (이미 놓은 블록을 손가락으로 치지 않게)
+GUIDE_HOVER = 0.06                                         # 잡는 높이보다 이만큼 위로 옮겨 다님 (m)
+GUIDE_RATE = dict(yaw=math.radians(60), r=0.10, z=0.10)    # 옮기는 속도 (/s)
+
+
+def guide_path(tele, slot):
+    yaw0, r0, z0 = to_cyl(*tele.target)
+    yaw1, r1 = slot
+    zh = max(z0, C.MIN_GRIP_Z + GUIDE_HOVER)
+    return [(yaw0, r0, zh), (yaw1, r1, zh), (yaw1, r1, C.MIN_GRIP_Z)]
+
+
+def guide_step(tele, path, dt):
+    """목표를 path의 첫 점 쪽으로 속도 제한을 두고 옮김. 도착하면 그 점을 지움."""
+    cur = list(to_cyl(*tele.target))
+    goal = path[0]
+    done = True
+    for i, k in enumerate(("yaw", "r", "z")):
+        lim = GUIDE_RATE[k] * dt
+        d = goal[i] - cur[i]
+        if abs(d) > lim:
+            done = False
+        cur[i] += max(-lim, min(lim, d))
+    yaw, r, z = cur
+    tele.set_target(r * math.cos(yaw), r * math.sin(yaw), z)
+    if done:
+        path.pop(0)
+
+
+def guide_label(i, n):
+    if i < 0:
+        return None
+    if i == n - 1:
+        return "GUIDE: tower spot - mark the table between the fingers"
+    return f"GUIDE: tray {i + 1}/{n - 1} - put a block between the fingers"
 
 
 def draw_panel(state):
@@ -61,6 +101,8 @@ def draw_panel(state):
         line("reach: OK", (120, 230, 120))
     else:
         line(f"reach: LIMIT ({st['reason']})", (80, 80, 255))
+    if state.get("guide"):
+        line(state["guide"], (0, 220, 255), 0.5)
     y += 6
     for i, (lab, us) in enumerate(zip(JOINT_LABELS, state["us"])):
         if i < 5:
@@ -78,7 +120,7 @@ def draw_panel(state):
         line(f"TOWER: {state['tower']} layers", (255, 200, 120), 0.75, 34)
     for h in ("W/S A/D R/F move   Space grip   V gripper dir",
               "Tab joint mode   1-6 select   [ ] step",
-              "H home   B reset blocks   Q quit"):
+              "H home   B reset blocks   T block spots   Q quit"):
         line(h, (150, 150, 150), 0.48, 20)
     return img
 
@@ -109,6 +151,9 @@ def _run(arm):
     sel = 1
     q_manual = list(tele.q) + [0.0]
     step_i = 1
+    slots = assist_slots()
+    guide_i = -1
+    path = []
 
     cv2.namedWindow("control", cv2.WINDOW_AUTOSIZE)
     with mujoco.viewer.launch_passive(arm.model, arm.data) as v:
@@ -120,6 +165,8 @@ def _run(arm):
             if key != 255:
                 k = chr(key).lower() if key < 128 else ""
                 d = STEPS[step_i]
+                if k != "t":
+                    path = []                       # 다른 키를 누르면 자리 안내 이동을 멈춤
                 if key in (27,) or k == "q":
                     break
                 elif key == 9:                      # Tab
@@ -141,6 +188,12 @@ def _run(arm):
                     tele.home()
                 elif k == "b":
                     arm.reset_blocks()
+                elif k == "t":
+                    joint_mode = False
+                    guide_i = (guide_i + 1) % len(slots)
+                    tele.phi = K.HORIZONTAL
+                    tele.grip = 0.0
+                    path = guide_path(tele, slots[guide_i])
                 elif joint_mode:
                     if k in "123456":
                         sel = int(k) - 1
@@ -160,6 +213,8 @@ def _run(arm):
                     elif k == "v":
                         tele.toggle_phi()
 
+            if path:
+                guide_step(tele, path, DT_CTRL)
             if joint_mode:
                 us = S.joints_to_us(q_manual, tele.grip)
                 q_show = q_manual
@@ -173,7 +228,7 @@ def _run(arm):
 
             cv2.imshow("control", draw_panel(dict(
                 joint_mode=joint_mode, step=STEPS[step_i], tele=tele.status(), us=us,
-                q=q_show, sel=sel, tower=arm.tower_height(),
+                q=q_show, sel=sel, tower=arm.tower_height(), guide=guide_label(guide_i, len(slots)),
                 robot=arm.status() if hasattr(arm, "status") else None)))
 
             next_t += DT_CTRL

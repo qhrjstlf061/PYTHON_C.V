@@ -95,29 +95,48 @@ WRIST_RANGE = {False: (-25, 90), True: (-90, 25)}
 #   어깨   -90 ~ 90도   (실제 사용 약 10~80도)
 #   팔꿈치 -60 ~ 120도  (앞으로 110도까지 필요)
 #   손목   -90 ~ 25도   (뒤집어 단 뒤, 실제 사용 약 -80 ~ 15도)
+# 실제 로봇 캘리브레이션 (firmware/servo_center 로 잰 값)
+#   zero_us : 관절 0도일 때 펄스. 있으면 위의 조립 규칙 대신 이 값을 씀
+#             팔꿈치: 아래팔이 위팔과 일직선 / 손목 상하: 그리퍼가 아래팔과 일직선
+#   팔꿈치는 펄스가 커지면 뒤로 젖혀짐 (direction -1)
+#   그리퍼: 500 가장 벌어짐, 1250 다 닫힘. 블록은 950에서 잡힘 -> 열림 700, 잡기 1000
 SERVOS = {
     "base_yaw":    dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     "shoulder":    dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     "elbow":       dict(model="DS3225", speed=7.0, torque=2.10, deadband_us=3,
-                        travel_deg=180, direction=1, trim_us=0, limit_deg=(-60, 120)),
+                        travel_deg=180, direction=-1, trim_us=0, limit_deg=(-60, 120),
+                        zero_us=1816),
     "wrist_pitch": dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
-                        travel_deg=180, direction=1, trim_us=0, limit_deg=WRIST_RANGE[WRIST_FLIPPED]),
+                        travel_deg=180, direction=1, trim_us=0, limit_deg=WRIST_RANGE[WRIST_FLIPPED],
+                        zero_us=1460),
     "wrist_roll":  dict(model="MG996R", speed=5.5, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, trim_us=0, limit_deg=(-90, 90)),
     # 그리퍼는 각도 대신 "열림(open_us) ~ 닫힘(close_us)" 두 값으로 다룸
     "gripper":     dict(model="MG996R", speed=6.2, torque=0.92, deadband_us=5,
                         travel_deg=180, direction=1, center_us=1500,
-                        open_us=1100, close_us=1900),
+                        open_us=700, close_us=1000),
 }
 
 
 def _update_centers():
     for s in SERVOS.values():
-        if "limit_deg" in s:
+        if "limit_deg" not in s:
+            continue
+        us_per_deg = 2000 / s["travel_deg"]
+        if "zero_us" in s:
+            # 실제 로봇에서 잰 값: 관절 0도일 때 펄스를 그대로 씀
+            s["center_us"] = s["zero_us"]
+            # 서보가 실제로 갈 수 있는 펄스(US_MIN ~ US_MAX) 안으로 각도 제한을 줄임
+            # (안 줄이면 역기구학은 갈 수 있다고 계산하는데 펄스가 잘려서 자세가 어긋남)
+            a = s["direction"] * (US_MIN - s["zero_us"]) / us_per_deg
+            b = s["direction"] * (US_MAX - s["zero_us"]) / us_per_deg
+            lo, hi = s.get("limit_deg_design", s["limit_deg"])
+            s["limit_deg_design"] = (lo, hi)
+            s["limit_deg"] = (max(lo, min(a, b)), min(hi, max(a, b)))
+        else:
             mid = sum(s["limit_deg"]) / 2
-            us_per_deg = 2000 / s["travel_deg"]
             s["center_us"] = round(1500 - s["direction"] * mid * us_per_deg + s["trim_us"])
 
 
@@ -126,12 +145,13 @@ def set_wrist(flipped, gripper_servo_up):
     global WRIST_FLIPPED, GRIPPER_SERVO_UP
     WRIST_FLIPPED, GRIPPER_SERVO_UP = flipped, gripper_servo_up
     SERVOS["wrist_pitch"]["limit_deg"] = WRIST_RANGE[flipped]
+    SERVOS["wrist_pitch"].pop("limit_deg_design", None)
     _update_centers()
 
 
-_update_centers()
-
 US_MIN, US_MAX = 500, 2500
+
+_update_centers()
 
 # ---------------------------------------------------------------------------
 # 제어 주기와 동작 다듬기 (아두이노 펌웨어에도 같은 값을 사용)

@@ -44,11 +44,13 @@ bool echo = false;
 bool ledOn = false;
 
 // ---------------- 동작 다듬기 (common/motion.py AxisShaper 와 같은 계산) ----------------
+const float TIE_EPS = 1e-3f;   // float/double 반올림 차이로 경계에서 갈리지 않게 (motion.py와 같음)
+
 void shapeAxis(uint8_t i) {
   const float dt = CTRL_DT;
   float t = (float)target[i];
   float err = t - pos[i];
-  if (fabsf(err) <= SNAP_US && fabsf(vel[i]) <= MAX_ACC_US * dt) {
+  if (fabsf(err) <= SNAP_US + TIE_EPS && fabsf(vel[i]) <= MAX_ACC_US * dt + TIE_EPS) {
     pos[i] = t;
     vel[i] = 0.0f;
     return;
@@ -64,7 +66,7 @@ void shapeAxis(uint8_t i) {
   else v = vDes;
   vel[i] = v;
   float step = v * dt;
-  if (fabsf(step) > fabsf(err)) {   // 목표를 넘어가지 않게
+  if (fabsf(step) >= fabsf(err) - TIE_EPS) {   // 목표를 넘어가지 않게
     step = err;
     vel[i] = 0.0f;
   }

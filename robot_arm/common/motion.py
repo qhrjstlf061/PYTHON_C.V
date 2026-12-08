@@ -11,6 +11,10 @@ import math
 
 from . import config as C
 
+# 아두이노는 float, PC는 double로 계산해서 "딱 경계"인 값(예: 남은 거리 = 한 주기 이동 거리)에서
+# 반올림 때문에 서로 다른 쪽으로 갈 수 있음. 경계에 이만큼 여유를 줘서 양쪽이 같은 쪽으로 가게 함.
+TIE_EPS = 1e-3
+
 
 class AxisShaper:
     def __init__(self, start_us, max_vel=C.SHAPER_MAX_VEL_US, max_acc=C.SHAPER_MAX_ACC_US,
@@ -23,7 +27,7 @@ class AxisShaper:
 
     def update(self, target_us, dt):
         err = target_us - self.pos
-        if abs(err) <= self.snap and abs(self.vel) <= self.max_acc * dt:
+        if abs(err) <= self.snap + TIE_EPS and abs(self.vel) <= self.max_acc * dt + TIE_EPS:
             self.pos, self.vel = float(target_us), 0.0
             return self.pos
         # 남은 거리 안에서 멈출 수 있는 최대 속도
@@ -32,7 +36,7 @@ class AxisShaper:
         dv = self.max_acc * dt
         self.vel = min(max(v_des, self.vel - dv), self.vel + dv)
         step = self.vel * dt
-        if abs(step) > abs(err):        # 목표를 넘어가지 않게
+        if abs(step) >= abs(err) - TIE_EPS:   # 목표를 넘어가지 않게
             step, self.vel = err, 0.0
         self.pos += step
         return self.pos

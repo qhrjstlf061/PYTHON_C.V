@@ -18,10 +18,13 @@ import os
 import threading
 import time
 
-import cv2
-import numpy as np
+# 태블릿 연결이 끊겼을 때 콘솔에 나오는 영상 라이브러리 경고 끄기 (상태는 카메라 창에 나옴)
+os.environ.setdefault("OPENCV_FFMPEG_LOGLEVEL", "-8")
 
-from common import config as C
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+
+from common import config as C  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CALIB_PATH = os.path.join(ROOT, C.TOP_CALIB_FILE)
@@ -58,13 +61,17 @@ def _learn_hue(samples):
 # 카메라 입력
 # ---------------------------------------------------------------------------
 def parse_source(src):
-    """'1' -> 카메라 1번, '192.168.0.10' -> http://192.168.0.10:8080/video, 주소는 그대로."""
+    """'1' -> 카메라 1번, '192.168.0.10' -> http://192.168.0.10:8080/video.
+    앱 화면에 나오는 'http://192.168.0.10:8080' 을 그대로 써도 /video 를 붙임. 다른 주소는 그대로."""
     s = str(src).strip()
     if s.isdigit():
         return int(s)
     if "://" not in s:
         host = s if ":" in s else f"{s}:{C.TOP_URL_PORT}"
         return f"http://{host}/video"
+    scheme, rest = s.split("://", 1)
+    if scheme.lower() in ("http", "https") and "/" not in rest.rstrip("/"):
+        return f"{scheme}://{rest.rstrip('/')}/video"
     return s
 
 
@@ -86,7 +93,9 @@ class TopCam:
         if isinstance(self.src, int):
             cap = cv2.VideoCapture(self.src, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(self.src)
         else:
-            cap = cv2.VideoCapture(self.src)
+            cap = cv2.VideoCapture(self.src, cv2.CAP_FFMPEG)      # 앱 주소 (MJPEG 스트림)
+            if not cap.isOpened():
+                cap = cv2.VideoCapture(self.src)
         try:
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         except cv2.error:
@@ -408,7 +417,7 @@ class TopModel:
             if area / max(rw * rh, 1e-6) < C.TOP_BLOCK_FILL:
                 continue
             px = np.stack([self.gx[ys, xs], self.gy[ys, xs]], axis=1)       # 덩어리 픽셀의 로봇 좌표
-            out.append(self._center(px))
+            out.extend(self._split(px, area))
         return out
 
     @staticmethod
@@ -416,6 +425,18 @@ class TopModel:
         """덩어리 -> 블록 가운데 (덩어리 픽셀의 평균)."""
         c = px.mean(axis=0)
         return float(c[0]), float(c[1])
+
+    @classmethod
+    def _split(cls, px, area):
+        """붙어 있는 블록은 한 덩어리로 보임 -> 넓이로 몇 개인지 보고 나눔 (안 나누면 두 블록 사이를 가리킴)."""
+        one = BLOCK_CM * BLOCK_CM
+        n = 1 + sum(area >= k * one for k in C.TOP_SPLIT_AREA)
+        if n == 1 or len(px) < n * 4:
+            return [cls._center(px)]
+        crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.01)
+        _, lbl, _ = cv2.kmeans(px.astype(np.float32), n, None, crit, 3, cv2.KMEANS_PP_CENTERS)
+        lbl = lbl.ravel()
+        return [cls._center(px[lbl == j]) for j in range(n) if np.any(lbl == j)]
 
     def spot_state(self, x, y):
         """그 자리가 지금 'block' (블록 색), 'paper' (빈 종이), 'covered' (팔 등에 가려짐) 중 무엇인지."""
@@ -445,8 +466,9 @@ class BlockTracker:
     def __init__(self):
         self.blocks = []            # dict(x, y, hits, gone, ok)
 
-    def update(self, dets, model, ignore=None):
-        """dets: [(x, y)], ignore: (x, y, 반지름) 이 안의 블록은 안 봄 (그리퍼가 들고 있는 블록)."""
+    def update(self, dets, model, ignore=None, freeze=()):
+        """dets: [(x, y)], ignore: (x, y, 반지름) 이 안의 블록은 안 봄 (그리퍼가 들고 있는 블록).
+        freeze: [(x, y, 반지름)] 이 안의 블록은 보여도 위치를 안 고침 (그리퍼에 일부 가려져서 틀어진 위치를 따라가지 않게)."""
         if ignore is not None:
             ix, iy, ir = ignore
             dets = [d for d in dets if math.hypot(d[0] - ix, d[1] - iy) > ir]
@@ -459,8 +481,10 @@ class BlockTracker:
                     best, bd = d, dist
             if best is not None:
                 free.remove(best)
-                b["x"] += (best[0] - b["x"]) * 0.5
-                b["y"] += (best[1] - b["y"]) * 0.5
+                frozen = b["ok"] and any(math.hypot(b["x"] - fx, b["y"] - fy) < fr for fx, fy, fr in freeze)
+                if not frozen:
+                    b["x"] += (best[0] - b["x"]) * 0.5
+                    b["y"] += (best[1] - b["y"]) * 0.5
                 b["hits"] += 1
                 b["gone"] = 0
                 if b["hits"] >= C.TOP_CONFIRM_FRAMES:
@@ -483,6 +507,19 @@ class BlockTracker:
         return [(b["x"], b["y"]) for b in self.blocks if b["ok"]]
 
 
+def grip_zones(model, grip_xyz_cm, holding):
+    """그리퍼 주변 -> (ignore, freeze) (BlockTracker.update 에 넘김).
+    들고 있으면: 화면에서 그리퍼가 보이는 곳 주변의 블록은 무시 (들고 있는 블록).
+    안 들고 있으면: 그리퍼 아래와 화면에서 그리퍼가 보이는 곳 주변의 블록은 위치를 안 고침 (일부 가려져서 틀어지니까)."""
+    if grip_xyz_cm is None:
+        return None, []
+    gx, gy, gz = grip_xyz_cm
+    sx, sy = model.seen_xy(gx, gy, gz)
+    if holding:
+        return (sx, sy, C.TOP_HOLD_IGNORE_CM), []
+    return None, [(gx, gy, C.TOP_FREEZE_CM), (sx, sy, C.TOP_FREEZE_CM)]
+
+
 class TopView:
     """카메라 + 맞추기 + 블록 기억을 묶음. 손 따라하기에서 제어 주기마다 poll() 호출."""
 
@@ -492,7 +529,32 @@ class TopView:
         self.tracker = BlockTracker()
         self.last_seq = -1
         self.last_t = 0.0
+        self.new_t = None                   # 마지막으로 새 화면이 온 시각
+        self.size_msg = None                # 화면 크기가 맞추기 때와 달라서 못 쓸 때의 안내
         self.warned_size = False
+        self.was_holding = False
+        self.release_xy = None              # 탑 위에서 블록을 놓은 곳 (멀어질 때까지 보조 안 함)
+
+    def _fit_size(self, frame):
+        """앱 해상도가 맞추기 때와 다르면: 가로세로 비율이 같으면 크기만 맞춰 씀, 다르면 못 씀 (None)."""
+        h, w = frame.shape[:2]
+        w0, h0 = self.model.img_size
+        if (w, h) == (w0, h0):
+            self.size_msg = None
+            return frame
+        same_ratio = abs(w / h - w0 / h0) < 0.02 * (w0 / h0)
+        if not self.warned_size:
+            self.warned_size = True
+            if same_ratio:
+                print(f"알림: 위 카메라 화면 {w}x{h}가 맞추기 때({w0}x{h0})와 달라서 크기를 맞춰 씁니다.")
+            else:
+                print(f"경고: 위 카메라 화면 {w}x{h}의 모양이 맞추기 때({w0}x{h0})와 다릅니다 (회전?). "
+                      "앱 해상도/방향을 맞추기 때와 같게 하거나 top_setup을 다시 하세요. 그 전까지 보조 안 함.")
+        if not same_ratio:
+            self.size_msg = "picture size changed - redo top_setup"
+            return None
+        self.size_msg = None
+        return cv2.resize(frame, (w0, h0), interpolation=cv2.INTER_AREA if w > w0 else cv2.INTER_LINEAR)
 
     def poll(self, grip_xyz_cm=None, holding=False):
         """새 화면이 있고 시간이 됐으면 블록 찾기. 바뀌었으면 True."""
@@ -502,19 +564,24 @@ class TopView:
         seq, frame = self.cam.latest()
         if frame is None or seq == self.last_seq:
             return False
-        self.last_seq, self.last_t = seq, now
-        h, w = frame.shape[:2]
-        if (w, h) != self.model.img_size and not self.warned_size:
-            print(f"경고: 위 카메라 화면 크기 {w}x{h}가 맞추기 때 {self.model.img_size}와 다릅니다. "
-                  "앱 해상도를 맞추기 때와 같게 하거나 top_setup을 다시 하세요.")
-            self.warned_size = True
+        self.last_seq, self.last_t, self.new_t = seq, now, now
+        frame = self._fit_size(frame)
+        if frame is None:
+            return False
         dets = self.model.detect(frame)
-        ignore = None
-        if holding and grip_xyz_cm is not None:
-            gx, gy = self.model.seen_xy(*grip_xyz_cm)
-            ignore = (gx, gy, C.TOP_HOLD_IGNORE_CM)
-        self.tracker.update(dets, self.model, ignore)
+        self.tracker.update(dets, self.model, *grip_zones(self.model, grip_xyz_cm, holding))
         return True
+
+    def status(self):
+        """'ok' 또는 화면에 띄울 짧은 영어 안내."""
+        cam = getattr(self.cam, "status", "ok")
+        if self.size_msg:
+            return self.size_msg
+        if self.new_t is None:
+            return cam if cam != "ok" else "waiting for picture"
+        if time.perf_counter() - self.new_t > C.TOP_STALE_S:
+            return cam if cam != "ok" else "no new picture"
+        return "ok"
 
     def blocks_cm(self):
         return self.tracker.confirmed()
@@ -522,6 +589,29 @@ class TopView:
     def slots(self):
         """맞추기 보조 자리 (회전 rad, 거리 m)."""
         return [(math.atan2(y, x), math.hypot(x, y) / 100) for x, y in self.blocks_cm()]
+
+    def assist_slots(self, grip_xyz_cm, holding):
+        """손 따라하기의 맞추기 보조 자리. 이럴 때는 없음 (손 그대로):
+          - 블록을 들고 있을 때 (탑 위는 원근 때문에 위치가 틀어짐)
+          - 바닥보다 높은 곳(탑 위)에서 블록을 놓은 직후: 그리퍼가 놓은 곳에서 멀어질 때까지
+            (바로 옆으로 끌면 벌린 손가락이 탑을 칠 수 있음. 바닥에서 놓으면 그대로 보조 -> 놓쳐서 다시 잡기 편하게)
+          - 위 카메라 화면이 안 올 때 (오래된 위치로 끌지 않게)"""
+        x, y, z = grip_xyz_cm
+        if holding:
+            self.was_holding = True
+            return []
+        if self.was_holding:
+            self.was_holding = False
+            floor_z = (C.MIN_GRIP_Z + C.BLOCK / 2) * 100           # 바닥 블록을 잡을 때의 블록 윗면 높이
+            if z > floor_z + 0.4 * BLOCK_CM:
+                self.release_xy = (x, y)
+        if self.release_xy is not None:
+            if math.hypot(x - self.release_xy[0], y - self.release_xy[1]) < C.TOP_RELEASE_CLEAR_CM:
+                return []
+            self.release_xy = None
+        if self.status() != "ok":
+            return []
+        return self.slots()
 
     def stop(self):
         self.cam.stop()

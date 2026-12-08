@@ -3,14 +3,17 @@
 시뮬레이션에 비스듬한 가상 위 카메라를 달고 (교탁 위 태블릿처럼), 바닥은 흰 종이, 블록은 나무색으로 바꿔서
   1. 맞추기: 로봇이 5곳을 가리킴 -> 블록을 놓음 -> 로봇이 비킴 -> 블록 윗면 가운데를 '클릭' (실제 위치 + 손 떨림 1.5px)
   2. 블록 찾기 정확도: 블록을 아무 데나 여러 번 놓고 찾은 위치와 실제 위치 차이
-  3. 기억: 팔이 블록 위를 가려도 기억하는지, 블록을 집어 옮기면 원래 자리는 지우고 새 자리를 찾는지,
+  3. 붙어 있는 블록 2개 (한 덩어리로 보임)를 둘 다 제자리로 찾는지
+  4. 기억: 팔이 블록 위를 가려도 기억하는지, 블록을 집어 옮기면 원래 자리는 지우고 새 자리를 찾는지,
      들고 다니는 블록을 블록으로 잘못 보지 않는지
+  5. 맞추기 보조를 끄는 경우: 탑 위에 놓은 직후, 화면이 안 올 때
 카메라 위치를 몇 가지로 바꿔 가며 해 봄.
 """
 import argparse
 import math
 import os
 import sys
+import time
 
 if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     os.environ.setdefault("MUJOCO_GL", "egl")
@@ -151,6 +154,67 @@ def accuracy(rig, model, trials=6, n=6):
     return errs, missed, extra, total
 
 
+def touching(rig, model, trials=3):
+    """블록 2개가 옆면끼리 붙어 있을 때 (한 덩어리로 보임) 둘 다 제자리로 찾는지."""
+    b = C.BLOCK
+    errs, missed, extra, total = [], 0, 0, 0
+    for t in range(trials):
+        pts, yaws = [], []
+        guard = 0
+        while len(pts) < 6 and guard < 500:                  # 붙은 쌍 3개
+            guard += 1
+            r = rig.rng.uniform(0.20, 0.31)
+            a = math.radians(rig.rng.uniform(-75, 75))
+            ang = rig.rng.uniform(0, math.pi)                # 두 블록이 붙은 방향 (블록도 그 방향으로 돌림)
+            cx, cy = r * math.cos(a), r * math.sin(a)
+            dx, dy = (b / 2 + 0.0005) * math.cos(ang), (b / 2 + 0.0005) * math.sin(ang)
+            pair = [(cx - dx, cy - dy), (cx + dx, cy + dy)]
+            if any(math.hypot(cx - px, cy - py) < 0.11 for px, py in pts[::2]):
+                continue
+            pts += pair
+            yaws += [ang, ang]
+        for k in range(len(rig.arm.block_ids)):
+            if k < len(pts):
+                rig.place(k, pts[k][0], pts[k][1], yaws[k])
+            else:
+                rig.place(k, -0.6, -0.6 + 0.08 * k, 0.0)
+        rig.go(*park_for(1 if t % 2 else -1), settle=10)
+        truth = [(x * 100, y * 100) for x, y in (rig.arm.block_positions()[k][:2] for k in range(len(pts)))]
+        found = model.detect(rig.frame())
+        e, ex = match(found, truth, tol=2.0)
+        errs += e
+        missed += len(truth) - len(e)
+        extra += ex
+        total += len(truth)
+    return errs, missed, extra, total
+
+
+def assist_rules(model):
+    """맞추기 보조를 끄는 경우 (화면 없이 논리만): 탑 위에서 놓은 직후 / 바닥에서 놓으면 바로 / 화면이 안 올 때."""
+    class Cam:
+        status = "ok"
+
+        def latest(self):
+            return 0, None
+    tv = T.TopView(None, model=model, cam=Cam())
+    tv.tracker.blocks = [dict(x=25.0, y=0.0, hits=9, gone=0, ok=True), dict(x=20.0, y=15.0, hits=9, gone=0, ok=True)]
+    tv.new_t = time.perf_counter()
+    floor = (C.MIN_GRIP_Z + C.BLOCK / 2) * 100
+    res = {}
+    tv.assist_slots((25, 0, floor + 8), True)                         # 탑 위 (2층 높이)에 들고 있다가
+    a = len(tv.assist_slots((25, 0, floor + 8), False))               # 놓음 -> 보조 없어야
+    b = len(tv.assist_slots((30, 0, floor + 10), False))              # 5cm 비킴 -> 아직 없어야
+    c = len(tv.assist_slots((35, 0, floor + 10), False))              # 10cm 비킴 -> 다시 있어야
+    res["탑 위에 놓은 직후 보조 끔"] = "OK" if (a, b, c) == (0, 0, 2) else f"틀림 {a, b, c}"
+    tv.assist_slots((25, 0, floor + 0.5), True)                       # 바닥에서 쥐었다가
+    d = len(tv.assist_slots((25, 0, floor + 0.5), False))             # 놓침 -> 바로 보조 (다시 잡기)
+    res["바닥에서 놓으면 바로 보조"] = "OK" if d == 2 else f"틀림 {d}"
+    tv.new_t = time.perf_counter() - C.TOP_STALE_S - 1
+    e = len(tv.assist_slots((35, 0, floor + 10), False))
+    res["화면이 안 오면 보조 끔"] = "OK" if e == 0 and tv.status() != "ok" else f"틀림 {e} {tv.status()}"
+    return res, all(v == "OK" for v in res.values())
+
+
 def tracking(rig, model):
     """블록 위를 가림 -> 기억 / 집어서 옮김 -> 원래 자리 지우고 새 자리 찾음 / 들고 있는 블록 무시."""
     out = {}
@@ -172,12 +236,8 @@ def tracking(rig, model):
         if rig.ticks % 5:
             return
         dets = model.detect(rig.frame())
-        ignore = None
-        if state["holding"]:
-            x, y, z = rig.tele.target
-            gx, gy = model.seen_xy(x * 100, y * 100, (z + C.BLOCK / 2) * 100)
-            ignore = (gx, gy, C.TOP_HOLD_IGNORE_CM)
-        trk.update(dets, model, ignore)
+        x, y, z = rig.tele.target
+        trk.update(dets, model, *T.grip_zones(model, (x * 100, y * 100, (z + C.BLOCK / 2) * 100), state["holding"]))
         if state["holding"]:
             gx, gy, _ = rig.arm.grip_point() * 100
             # 들고 있는 블록을 새 블록으로 잘못 봄 (원래 자리에 남은 기록은 빼고: 그건 0.5초 안에 지워져야 함)
@@ -260,9 +320,21 @@ def main():
         e = np.array(errs) if errs else np.array([99.0])
         print(f"  블록 찾기: {total - missed}/{total} 찾음, 엉뚱한 것 {extra}개 | "
               f"위치 오차 평균 {e.mean():.2f}cm  최대 {e.max():.2f}cm")
-        for k, v in tracking(rig, model).items():
+        terrs, tmissed, textra, ttotal = touching(rig, model)
+        te = np.array(terrs) if terrs else np.array([99.0])
+        print(f"  붙어 있는 블록 2개씩: {ttotal - tmissed}/{ttotal} 찾음, 엉뚱한 것 {textra}개 | "
+              f"위치 오차 평균 {te.mean():.2f}cm  최대 {te.max():.2f}cm")
+        track = tracking(rig, model)
+        for k, v in track.items():
+            print(f"  {k}: {v}")
+        rules, rules_ok = assist_rules(model)
+        for k, v in rules.items():
             print(f"  {k}: {v}")
         if missed > total * 0.1 or extra > 2 or e.mean() > 1.0:
+            all_ok = False
+        if tmissed > ttotal * 0.15 or textra > 1 or te.mean() > 1.0:
+            all_ok = False
+        if not rules_ok or any(v not in ("OK",) for k, v in track.items() if v in ("잃어버림", "남아 있음", "못 찾음")):
             all_ok = False
     print("\n" + ("통과" if all_ok else "확인 필요"))
 

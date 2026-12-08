@@ -19,8 +19,9 @@ import os
 import sys
 import time
 
-import cv2
-import numpy as np
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -35,7 +36,8 @@ WIN = "top setup"
 HOVER = 0.06                                              # 옮겨 다닐 때 잡는 높이보다 이만큼 위 (m)
 RATE = dict(yaw=math.radians(60), r=0.10, z=0.10)         # 옮기는 속도 (/s)
 SETTLE_S = 0.8                                            # 도착 뒤 기다림
-VIEW_H = 480                                              # 창 높이
+VIEW_H = 480                                              # 창 높이 (그림 기준. 창은 마우스로 크기를 바꿀 수 있음)
+WIN_MAX_W = 1200                                          # 처음 창 너비를 이 안으로 (노트북 화면에 다 들어오게)
 
 
 class Mover:
@@ -95,7 +97,10 @@ def park_for(yaw):
 
 
 def _text(img, s, org, color=(255, 255, 255), scale=0.6, thick=1):
-    cv2.putText(img, s, (org[0] + 1, org[1] + 1), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick + 2, cv2.LINE_AA)
+    # 검은 테두리 (굵기를 바꾸면 글자 간격이 달라져서 어긋나므로, 같은 굵기로 둘레에 여러 번)
+    for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1), (2, 2)):
+        cv2.putText(img, s, (org[0] + dx, org[1] + dy), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick,
+                    cv2.LINE_AA)
     cv2.putText(img, s, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
 
 
@@ -108,8 +113,11 @@ class Setup:
         self.mover = Mover(self.tele)
         self.targets = calib_targets()
         self.view_scale = 1.0
+        self.view_w = 0                            # 왼쪽 카메라 화면 너비 (창 그림 좌표)
         self.click = None
         self.model = None
+        self.bars = False                          # 슬라이더를 만들었는지 (R로 다시 해도 한 번만)
+        self.win_size = None                       # 창 크기를 맞춘 그림 크기
         self.restart()
 
     def restart(self):
@@ -176,8 +184,13 @@ class Setup:
         self.say("오른쪽 지도에서 블록 5개에 초록 네모가 딱 맞는지 확인하세요.")
         self.say("  블록인데 안 잡히면 color tol 올리기 / 종이나 그림자가 잡히면 min chroma 올리기")
         self.say("  블록을 옮겨 보면서 네모가 따라가는지도 보세요. 괜찮으면 S로 저장")
-        cv2.createTrackbar("color tol x10", WIN, int(self.model.color_tol * 10), 80, lambda v: None)
-        cv2.createTrackbar("min chroma", WIN, int(self.model.min_chroma), 40, lambda v: None)
+        if not self.bars:
+            cv2.createTrackbar("color tol x10", WIN, int(self.model.color_tol * 10), 80, lambda v: None)
+            cv2.createTrackbar("min chroma", WIN, int(self.model.min_chroma), 40, lambda v: None)
+            self.bars = True
+        else:
+            cv2.setTrackbarPos("color tol x10", WIN, int(self.model.color_tol * 10))
+            cv2.setTrackbarPos("min chroma", WIN, int(self.model.min_chroma))
 
     def tick(self):
         self.mover.step(DT_CTRL)
@@ -192,18 +205,22 @@ class Setup:
 
     # ----- 화면 -----
     def on_mouse(self, ev, x, y, flags, param):
-        if ev == cv2.EVENT_LBUTTONDOWN and self.state == "click":
+        if ev == cv2.EVENT_LBUTTONDOWN and self.state == "click" and x < self.view_w:   # 오른쪽 지도 클릭은 무시
             self.click = (x / self.view_scale, y / self.view_scale)
 
     def draw(self):
+        """왼쪽: 위 카메라 화면, 오른쪽: 위에서 본 지도 (맞추기 끝나면). 그림 크기는 항상 같게 (창 크기가 안 바뀌게)."""
         seq, frame = self.cam.latest()
+        map_h = VIEW_H
+        map_scale = map_h / T.MAP_SIZE[1]
         if frame is None:
-            img = np.full((VIEW_H, 640, 3), 40, np.uint8)
+            img = np.full((VIEW_H, int(VIEW_H * 4 / 3), 3), 40, np.uint8)
             _text(img, f"waiting for top camera... ({getattr(self.cam, 'status', '')})", (20, 240))
-            return img
+            return np.hstack([img, self._map_panel(None, [], None, map_scale)])
         h, w = frame.shape[:2]
         self.view_scale = VIEW_H / h
-        img = cv2.resize(frame, (int(w * self.view_scale), VIEW_H))
+        img = cv2.resize(frame, (int(round(w * self.view_scale)), VIEW_H), interpolation=cv2.INTER_AREA)
+        self.view_w = img.shape[1]
         s = self.view_scale
         for k, (u, v) in enumerate(self.img_pts):
             cv2.circle(img, (int(u * s), int(v * s)), 6, (0, 200, 0), 2, cv2.LINE_AA)
@@ -218,12 +235,12 @@ class Setup:
             "place": f"[{self.i + 1}/{n}] put a block between the fingers, then Enter",
             "leave": f"[{self.i + 1}/{n}] robot moving away...",
             "click": f"[{self.i + 1}/{n}] click the CENTER of the block TOP, then Enter",
-            "check": "Check green squares on the map.  S save   R restart   Q quit",
+            "check": "Check green squares.  S save   R restart   Q quit",
             "error": "Error - press R to restart",
         }[self.state]
         _text(img, msg, (12, 28), (0, 255, 255), 0.6)
         if self.state != "check" or self.model is None:
-            return img
+            return np.hstack([img, self._map_panel(None, [], None, map_scale)])
         m = self.model
         m.color_tol = max(1, cv2.getTrackbarPos("color tol x10", WIN)) / 10
         m.min_chroma = cv2.getTrackbarPos("min chroma", WIN)
@@ -231,10 +248,28 @@ class Setup:
         for x, y in blocks:
             u, v = m.table_to_img(x, y)
             cv2.drawMarker(img, (int(u * s), int(v * s)), (60, 220, 60), cv2.MARKER_SQUARE, 22, 2)
-        scale = VIEW_H / m.last_map.shape[0]
-        mp = T.draw_map(m.last_map, blocks, mask=m.last_mask, scale=scale)
-        _text(mp, f"blocks: {len(blocks)}", (10, 24), (60, 255, 60), 0.6)
-        return np.hstack([img, mp])
+        return np.hstack([img, self._map_panel(m.last_map, blocks, m.last_mask, map_scale)])
+
+    @staticmethod
+    def _map_panel(mp, blocks, mask, scale):
+        out = T.draw_map(mp, blocks, mask=mask, scale=scale)
+        if mp is None:
+            _text(out, "top-view map: after 5 points", (10, 24), (200, 200, 200), 0.6)
+        else:
+            _text(out, f"blocks: {len(blocks)}", (10, 24), (60, 255, 60), 0.6)
+        return out
+
+    def fit_window(self, img):
+        """처음 화면이 오면 (그리고 화면 크기가 바뀌면) 창을 화면에 들어오는 크기로."""
+        h, w = img.shape[:2]
+        if self.win_size == (w, h):
+            return
+        self.win_size = (w, h)
+        k = min(1.0, WIN_MAX_W / w)
+        try:
+            cv2.resizeWindow(WIN, int(w * k), int(h * k))
+        except cv2.error:
+            pass
 
 
 def clear_sim_blocks(arm):
@@ -292,7 +327,9 @@ def main():
     setup = Setup(arm, cam, sim_place)
     if sim_place is not None:
         clear_sim_blocks(arm)
-    cv2.namedWindow(WIN, cv2.WINDOW_AUTOSIZE)
+    # 크기를 바꿀 수 있는 창 (노트북 화면보다 크면 잘리지 않게). 클릭 위치는 OpenCV가 그림 좌표로 바꿔 줌
+    cv2.namedWindow(WIN, cv2.WINDOW_NORMAL)
+    cv2.moveWindow(WIN, 0, 0)
     cv2.setMouseCallback(WIN, setup.on_mouse)
     next_t = time.perf_counter()
     last_draw = 0.0
@@ -302,7 +339,9 @@ def main():
             now = time.perf_counter()
             if now - last_draw > 0.05:
                 last_draw = now
-                cv2.imshow(WIN, setup.draw())
+                img = setup.draw()
+                setup.fit_window(img)
+                cv2.imshow(WIN, img)
                 key = cv2.waitKey(1) & 0xFF
                 k = chr(key).lower() if key < 128 else ""
                 if key == 27 or k == "q":

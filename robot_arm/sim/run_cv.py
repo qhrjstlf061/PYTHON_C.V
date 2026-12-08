@@ -176,15 +176,16 @@ def make_top(args, arm, mapper):
 def _top_update(top, tele, mapper):
     holding = tele.grip > 0.5
     x, y, z = tele.target
-    top.poll((x * 100, y * 100, (z + C.BLOCK / 2) * 100), holding)
-    # 블록을 들고 있을 때는 보조 안 함 (탑 위는 위 카메라 원근 때문에 위치가 틀어짐)
-    mapper.slots = [] if holding else top.slots()
+    grip = (x * 100, y * 100, (z + C.BLOCK / 2) * 100)          # 그리퍼 사이 블록의 윗면 (cm)
+    top.poll(grip, holding)
+    # 들고 있을 때, 탑 위에 놓은 직후, 위 카메라 화면이 안 올 때는 보조 안 함 (top_view.TopView.assist_slots)
+    mapper.slots = top.assist_slots(grip, holding)
 
 
 def _top_info(top, tele, mapper):
     x, y, _ = tele.target
     return dict(map=top.model.last_map, blocks=top.blocks_cm(), grip=(x * 100, y * 100),
-                locked=None if tele.grip > 0.5 else mapper.locked, status=getattr(top.cam, "status", "ok"))
+                locked=None if not mapper.slots else mapper.locked, status=top.status())
 
 
 def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top=None):

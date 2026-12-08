@@ -14,8 +14,12 @@
   Tab   : 위치 모드 <-> 관절 모드      [ / ] : 이동 간격 줄이기 / 늘리기
   H     : 대기 자세          B : 블록 다시 놓기       Q / Esc : 종료
 
+실제 로봇:  python sim/run_keyboard.py --real   (또는 --real COM5)
+  MuJoCo 화면은 "로봇이 지금 하려는 자세"를 보여 줌. 관절 모드로 서보 방향 확인할 때 좋음.
+  끌 때는 H로 대기 자세로 보낸 뒤 Q. 프로그램이 꺼져도 로봇은 마지막 자세 그대로 힘을 주고 있음.
 macOS에서는 python 대신 mjpython으로 실행해야 합니다.
 """
+import argparse
 import math
 import os
 import sys
@@ -67,7 +71,11 @@ def draw_panel(state):
         sel = state["joint_mode"] and state["sel"] == i
         line(("> " if sel else "  ") + txt, (0, 255, 255) if sel else (210, 210, 210))
     y += 6
-    line(f"TOWER: {state['tower']} layers", (255, 200, 120), 0.75, 34)
+    if state.get("robot") is not None:
+        text, ok = state["robot"]
+        line(f"ROBOT: {text}", (120, 230, 120) if ok else (80, 80, 255), 0.6, 34)
+    else:
+        line(f"TOWER: {state['tower']} layers", (255, 200, 120), 0.75, 34)
     for h in ("W/S A/D R/F move   Space grip   V gripper dir",
               "Tab joint mode   1-6 select   [ ] step",
               "H home   B reset blocks   Q quit"):
@@ -76,7 +84,23 @@ def draw_panel(state):
 
 
 def main():
-    arm = SimArm()
+    ap = argparse.ArgumentParser(description="키보드로 로봇팔 조종")
+    ap.add_argument("--real", nargs="?", const="auto", default=None, metavar="PORT",
+                    help="실제 로봇으로 (포트를 안 쓰면 아두이노를 자동으로 찾음, 예: --real COM5)")
+    args = ap.parse_args()
+    if args.real is None:
+        arm = SimArm()
+    else:
+        from sim.real_arm import RealArm
+        arm = RealArm(None if args.real == "auto" else args.real)
+    try:
+        _run(arm)
+    finally:
+        if hasattr(arm, "close"):
+            arm.close()
+
+
+def _run(arm):
     tele = Teleop()
     arm.reset(tele.solve())
     arm.reset_blocks()
@@ -149,7 +173,8 @@ def main():
 
             cv2.imshow("control", draw_panel(dict(
                 joint_mode=joint_mode, step=STEPS[step_i], tele=tele.status(), us=us,
-                q=q_show, sel=sel, tower=arm.tower_height())))
+                q=q_show, sel=sel, tower=arm.tower_height(),
+                robot=arm.status() if hasattr(arm, "status") else None)))
 
             next_t += DT_CTRL
             sleep = next_t - time.perf_counter()

@@ -40,8 +40,8 @@ def _width(s, scale=0.55, thick=1):
     return cv2.getTextSize(s, FONT, scale, thick)[0][0]
 
 
-def _status_lines(mapper, tele, tower):
-    """(글자, 색, 크기, 굵기) 목록."""
+def _status_lines(mapper, tele, tower, robot=None):
+    """(글자, 색, 크기, 굵기) 목록. robot = 실제 로봇 상태 (글자, 정상인지) 또는 None"""
     closed = mapper.grip > 0.5
     yaw, r, z = mapper.cur
     lines = []
@@ -72,8 +72,12 @@ def _status_lines(mapper, tele, tower):
         lines.append((f"ASSIST: locked on {what}", GREEN))
     else:
         lines.append(("ASSIST: on", WHITE))
+    if robot is not None:
+        text, ok = robot
+        lines.append((f"ROBOT: {text}", GREEN if ok else RED))
     out = [(s, c, 0.55, 1) for s, c in lines]
-    out.append((f"TOWER: {tower}", (255, 200, 120), 0.8, 2))
+    if tower is not None:
+        out.append((f"TOWER: {tower}", (255, 200, 120), 0.8, 2))
     return out
 
 
@@ -103,7 +107,7 @@ def _reach_bar(img, mapper):
     cv2.rectangle(img, (bx - 3, y - 4), (bx + 17, y + 4), YELLOW, -1)
 
 
-def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE):
+def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE, robot=None):
     if frame is None:
         img = np.full((size[1], size[0], 3), 45, np.uint8)
     else:
@@ -119,9 +123,9 @@ def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE)
         draw_hand(img, obs, mapper.grip > 0.5)
 
     # 왼쪽 위: 상태
-    lines = _status_lines(mapper, tele, tower)
+    lines = _status_lines(mapper, tele, tower, robot)
     pw = max(_width(s, sc, th) for s, _, sc, th in lines) + 20
-    ph = 12 + 26 * (len(lines) - 1) + 34
+    ph = 12 + 26 * (len(lines) - 1) + (34 if lines[-1][3] > 1 else 16)
     _shade(img, 0, 0, pw, ph)
     y = 24
     for s, color, scale, thick in lines:

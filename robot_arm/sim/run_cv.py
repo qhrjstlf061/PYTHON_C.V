@@ -26,6 +26,9 @@
   python sim/run_cv.py --camera 1         # 다른 웹캠
   python sim/run_cv.py --video hand.mp4   # 녹화한 영상으로
   python sim/run_cv.py --source fake      # 웹캠 없이 가짜 손으로 시험 (3층 쌓기)
+  python sim/run_cv.py --real             # 실제 로봇 (아두이노 자동으로 찾기, --real COM5 처럼 직접도 가능)
+실제 로봇일 때 MuJoCo 화면은 "로봇이 지금 하려는 자세"를 보여 줍니다 (블록은 실제와 상관없음).
+끌 때는 H로 대기 자세로 보낸 뒤 Q. 프로그램이 꺼져도 로봇은 마지막 자세 그대로 힘을 주고 있습니다.
 macOS에서는 python 대신 mjpython으로 실행해야 합니다.
 """
 import argparse
@@ -81,8 +84,15 @@ def make_source(args):
     sys.exit(1)
 
 
+def make_arm(args):
+    if args.real is None:
+        return SimArm()
+    from sim.real_arm import RealArm
+    return RealArm(None if args.real == "auto" else args.real)
+
+
 def run(args):
-    arm = SimArm()
+    arm = make_arm(args)
     tele = Teleop()
     arm.reset(tele.solve())
     arm.reset_blocks()
@@ -93,7 +103,7 @@ def run(args):
         mapper.assist = False
     src = make_source(args)
     fake = args.source == "fake"
-    realtime = not (fake and args.headless)
+    realtime = not (fake and args.headless) or args.real is not None
     show = not args.headless
 
     viewer_ctx = contextlib.nullcontext(None)
@@ -106,7 +116,11 @@ def run(args):
             # 로봇 뒤에서 앞을 보는 시점: 화면 오른쪽 = 로봇 오른쪽 = 내 손 오른쪽
             viewer.cam.lookat[:] = (0.15, 0.0, 0.08)
             viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 0.75, 0, -35
-        return _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show)
+        try:
+            return _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show)
+        finally:
+            if hasattr(arm, "close"):
+                arm.close()
 
 
 def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
@@ -138,7 +152,9 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
                     break
                 viewer.sync()
             if show and tick % 2 == 0:
-                cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.tower_height(), paused, src.fps))
+                robot = arm.status() if hasattr(arm, "status") else None
+                cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.tower_height(), paused, src.fps,
+                                         robot=robot))
                 key = cv2.waitKey(1) & 0xFF
                 k = chr(key).lower() if key < 128 else ""
                 if key == 27 or k == "q":
@@ -178,7 +194,8 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show):
             except cv2.error:
                 pass
     h = arm.tower_height()
-    print(f"탑 높이: {h}층")
+    if h is not None:
+        print(f"탑 높이: {h}층")
     return h
 
 
@@ -194,6 +211,8 @@ def main():
                     help="그리퍼 조종: fist 주먹 쥐기 / pinch 엄지-검지 집기 (기본은 config.py)")
     ap.add_argument("--no-assist", action="store_true", help="맞추기 보조 끄기 (A 키로도 바꿈)")
     ap.add_argument("--headless", action="store_true", help="화면 없이 실행 (가짜 손 시험용)")
+    ap.add_argument("--real", nargs="?", const="auto", default=None, metavar="PORT",
+                    help="실제 로봇으로 (포트를 안 쓰면 아두이노를 자동으로 찾음, 예: --real COM5)")
     args = ap.parse_args()
     run(args)
 

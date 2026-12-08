@@ -12,7 +12,7 @@ import venv
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 VENV = os.path.join(ROOT, ".venv")
-CHECK = "import mujoco, cv2, mediapipe, numpy"
+CHECK = "import mujoco, cv2, mediapipe, numpy, serial"
 
 
 def venv_python():

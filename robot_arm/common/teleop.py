@@ -3,7 +3,7 @@
 입력이 키보드든 웹캠 손 추적이든 이 클래스에 "잡는 지점 목표 위치"와 "집기"만 넣으면 됩니다.
   - 바닥 보호: 잡는 지점이 MIN_GRIP_Z 아래로 내려가지 않음
   - 도달 불가: 가능한 가장 가까운 자세로 멈추고 status에 이유 표시
-  - 손목 상하: 그리퍼가 항상 수평(또는 수직)이 되도록 자동 계산
+  - 손목 상하: 그리퍼가 항상 수평(또는 수직)이 되도록 자동 계산 (수평 모드는 20cm 위에서 살짝 들림, K.carry_phi)
   - 손목 회전: 0으로 고정 (블록이 기울지 않게)
 """
 import math
@@ -20,7 +20,7 @@ class Teleop:
         self.target = list(HOME_TARGET)
         self.phi = K.HORIZONTAL
         self.grip = 0.0               # 0 열림 ~ 1 닫힘
-        self.q = K.ik(*self.target, self.phi).q
+        self.q = K.ik(*self.target, self.grip_phi()).q
         self.ok = True
         self.reason = ""
 
@@ -40,8 +40,12 @@ class Teleop:
         self.phi = K.HORIZONTAL
 
     # ----- 출력 -----
+    def grip_phi(self):
+        """지금 목표에서 쓸 그리퍼 방향 (수평 모드는 높은 곳에서 살짝 들림)."""
+        return K.carry_phi(self.target[2]) if self.phi == K.HORIZONTAL else self.phi
+
     def solve(self):
-        res = K.ik(*self.target, self.phi, q_prev=self.q)
+        res = K.ik(*self.target, self.grip_phi(), q_prev=self.q)
         self.q, self.ok, self.reason = res.q, res.ok, res.reason
         if not res.ok:
             # 도달 불가 시 목표를 실제로 갈 수 있는 위치로 끌어와서

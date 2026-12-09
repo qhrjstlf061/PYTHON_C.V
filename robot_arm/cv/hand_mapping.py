@@ -78,12 +78,24 @@ def _map(x, src, dst):
     return dst[0] + f * (dst[1] - dst[0])
 
 
+def hand_z(v):
+    """손 화면 세로 위치 v -> 잡는 지점 높이. 무릎(CV_Z_KNEE) 위쪽은 더 빠르게 올라감."""
+    kv, kz = C.CV_Z_KNEE
+    if v < kv:
+        return _map(v, (C.CV_V_RANGE[0], kv), (C.CV_Z_RANGE[0], kz))
+    return _map(v, (kv, C.CV_V_RANGE[1]), (kz, C.CV_Z_RANGE[1]))
+
+
 def hand_for(yaw, r, z, size0, gain=C.CV_R_GAIN):
     """반대 방향: 로봇 목표 -> 그 목표를 가리키는 손의 (u, v, size). 가짜 손 시험용."""
     def inv(y, src, dst):
         return src[0] + (y - dst[0]) / (dst[1] - dst[0]) * (src[1] - src[0])
     u = inv(math.degrees(yaw), C.CV_U_RANGE, C.CV_YAW_RANGE_DEG)
-    v = inv(z, C.CV_V_RANGE, C.CV_Z_RANGE)
+    kv, kz = C.CV_Z_KNEE
+    if z > kz:
+        v = inv(z, (C.CV_V_RANGE[0], kv), (C.CV_Z_RANGE[0], kz))
+    else:
+        v = inv(z, (kv, C.CV_V_RANGE[1]), (kz, C.CV_Z_RANGE[1]))
     size = size0 * (1 + (r - C.CV_R_MID) / gain)
     return u, v, size
 
@@ -229,7 +241,7 @@ class HandMapper:
         self._hold_sizes = []
 
         yaw = math.radians(_map(u, C.CV_U_RANGE, C.CV_YAW_RANGE_DEG))
-        z = _map(v, C.CV_V_RANGE, C.CV_Z_RANGE)
+        z = hand_z(v)
         if s is None:
             r = self.want[1]                      # 기준 크기를 정하는 동안은 거리 유지
         else:

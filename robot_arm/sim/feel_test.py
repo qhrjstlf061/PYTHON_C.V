@@ -12,7 +12,7 @@
   jerk       : 움직이는 동안 그리퍼 속도가 '멈췄다 갔다' 하는 정도 (속도 크기의 고주파 성분 비율)
   over_mm    : 손이 멈춘 뒤 그리퍼가 목표를 지나친 거리 (이동 방향으로)
   acc        : 그리퍼 가속도 크기의 95% 값 (m/s^2). 작을수록 출발·멈춤이 부드러움 (config.py CV_EASE_S)
-  tilt       : 그리퍼가 수평에서 기울어진 최대 각도 (도). 블록을 들고 탑에 올릴 때 작을수록 좋음
+  tilt       : 그리퍼가 수평(20cm 위에서는 의도한 각도)에서 기울어진 최대 각도 (도). 블록을 들고 탑에 올릴 때 작을수록 좋음
 손 인식 지연은 (1/fps + 40ms)로 가정. 실제 로봇에서는 카메라마다 다르니 비교용으로만 보세요.
 """
 import argparse
@@ -132,7 +132,8 @@ def run(fps=15.0, lat_ms=None, noise_uv=0.003, noise_size=0.015, tremor=1.0, see
         log["act"].append(np.array(arm.grip_point()))
         log["cmd"].append(np.array(us[:5], float))
         log["moving"].append(moving)
-        log["tilt"].append(abs(math.degrees(K.fk(arm.joint_angles())[1] - K.HORIZONTAL)))
+        (_, _, gz), phi = K.fk(arm.joint_angles())
+        log["tilt"].append(abs(math.degrees(phi - K.carry_phi(gz))))   # 의도한 그리퍼 각도에서 벗어난 정도
     return metrics(log, moves)
 
 

@@ -143,6 +143,9 @@ def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE,
     x0, x1 = int(C.CV_U_RANGE[0] * w), int(C.CV_U_RANGE[1] * w)
     y0, y1 = int(C.CV_V_RANGE[0] * h), int(C.CV_V_RANGE[1] * h)
     cv2.rectangle(img, (x0, y0), (x1, y1), (150, 150, 150), 1, cv2.LINE_AA)
+    yk = int(C.CV_Z_KNEE[0] * h)                      # 이 선 위로 손을 올리면 20cm 위로 빠르게 올라감
+    for x in range(x0, x1, 12):
+        cv2.line(img, (x, yk), (min(x + 6, x1), yk), (150, 150, 150), 1, cv2.LINE_AA)
 
     if obs is not None:
         draw_hand(img, obs, mapper.grip > 0.5)

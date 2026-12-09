@@ -43,6 +43,15 @@ def fk(q):
     return (r * math.cos(yaw), r * math.sin(yaw), z), phi
 
 
+def carry_phi(z):
+    """수평 모드에서 잡는 지점 높이 z일 때의 그리퍼 방향.
+
+    TILT_FROM_Z까지는 수평, 그 위로는 조금씩 위로 듦 (손목 제한 때문에 수평으로는 22cm가 한계라서).
+    """
+    deg = (z - C.TILT_FROM_Z) * 100 * C.TILT_DEG_PER_CM
+    return math.radians(min(C.TILT_MAX_DEG, max(0.0, deg)))
+
+
 def wrist_point(q):
     """손목 상하 축 위치 (시각화, 점검용)."""
     yaw, q1, q2 = q[0], q[1], q[2]

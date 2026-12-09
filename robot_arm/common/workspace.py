@@ -7,8 +7,8 @@
 그리퍼 수평일 때 갈 수 있는 영역 (손목 뒤집은 조립 기준)
   높이 2~11cm  : 거리 24~33cm   (테이블 위 블록, 탑 아래층)
   높이 12~17cm : 거리 20~33cm
-  높이 18~21cm : 거리 15~30cm   (탑 위층)
-  높이 22cm 이상: 못 감
+  높이 18~20cm : 거리 16~30cm   (탑 위층)
+  높이 20cm 위 : 그리퍼를 살짝 들면서 (K.carry_phi) 22cm 16~29, 24cm 16~28, 26cm 15~27cm, 약 29cm까지
 """
 import math
 
@@ -35,7 +35,8 @@ class Workspace:
         self.bands = bands
 
     def ok(self, r, z):
-        return z >= C.MIN_GRIP_Z - 1e-9 and K.ik(r, 0.0, z, self.phi).ok
+        phi = K.carry_phi(z) if self.phi == K.HORIZONTAL else self.phi
+        return z >= C.MIN_GRIP_Z - 1e-9 and K.ik(r, 0.0, z, phi).ok
 
     def nearest(self, r, z):
         """(r, z) -> 갈 수 있는 가장 가까운 (r, z)와 바뀌었는지 여부."""

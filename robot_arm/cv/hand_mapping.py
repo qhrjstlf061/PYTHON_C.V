@@ -110,6 +110,7 @@ class HandMapper:
         self.holding = False                      # 손 모양이 바뀌는 중이라 목표를 멈춰 둔 상태
         self._hold_start = None
         self._hold_until = None
+        self._open_since = None                   # 편 손이 처음 보인 때 (놓기 확인용)
         self._size_off = 0.0                      # 손 모양이 바뀐 뒤 맞춘 손 크기 보정
         self._hold_sizes = []                     # 멈춰 있는 동안의 손 크기 (보정에 씀)
         self._raw_r = self.want[1]                # 갈 수 있는 곳으로 옮기기 전의 거리
@@ -169,7 +170,7 @@ class HandMapper:
             for f in (self.f_u, self.f_v, self.f_s):
                 f.reset()
             self._size_off = 0.0
-            self._hold_start = self._hold_until = None
+            self._hold_start = self._hold_until = self._open_since = None
             self.holding = False
             self._stop_predict()
         else:
@@ -198,8 +199,13 @@ class HandMapper:
             self.grip = 1.0
             self._hold_until = t + C.CV_GRIP_HOLD_S
         elif self.grip > 0.5 and x > open_at:
-            self.grip = 0.0
-            self._hold_until = t + C.CV_GRIP_HOLD_S
+            if self._open_since is None:
+                self._open_since = t
+            if t - self._open_since >= C.CV_GRIP_OPEN_CONFIRM_S - 1e-9:   # 한 순간 튄 값으로 놓치지 않게
+                self.grip = 0.0
+                self._hold_until = t + C.CV_GRIP_HOLD_S
+        if not (self.grip > 0.5 and x > open_at):
+            self._open_since = None
 
         # 손 모양이 바뀌는 중(중간 값)이거나 막 바뀌었으면 목표를 멈춰 둠
         changing = close_at <= x <= open_at or (self._hold_until is not None and t < self._hold_until)

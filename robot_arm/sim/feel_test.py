@@ -11,6 +11,8 @@
   chatter_us : 손을 멈추고 있을 때 서보 명령 펄스가 바뀌는 양 (초당 평균 |변화|, 서보 웅웅거림)
   jerk       : 움직이는 동안 그리퍼 속도가 '멈췄다 갔다' 하는 정도 (속도 크기의 고주파 성분 비율)
   over_mm    : 손이 멈춘 뒤 그리퍼가 목표를 지나친 거리 (이동 방향으로)
+  acc        : 그리퍼 가속도 크기의 95% 값 (m/s^2). 작을수록 출발·멈춤이 부드러움 (config.py CV_EASE_S)
+  tilt       : 그리퍼가 수평에서 기울어진 최대 각도 (도). 블록을 들고 탑에 올릴 때 작을수록 좋음
 손 인식 지연은 (1/fps + 40ms)로 가정. 실제 로봇에서는 카메라마다 다르니 비교용으로만 보세요.
 """
 import argparse
@@ -22,6 +24,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import config as C  # noqa: E402
+from common import kinematics as K  # noqa: E402
 from common.teleop import Teleop  # noqa: E402
 from common.workspace import to_cyl  # noqa: E402
 from cv.hand_mapping import HandMapper, hand_for  # noqa: E402
@@ -100,7 +103,7 @@ def run(fps=15.0, lat_ms=None, noise_uv=0.003, noise_size=0.015, tremor=1.0, see
     next_cap = 0.0
     pending = []                            # (도착 시각, 찍힌 시각, obs)
     n = int(T / DT_CTRL)
-    log = dict(t=[], want=[], act=[], cmd=[], moving=[])
+    log = dict(t=[], want=[], act=[], cmd=[], moving=[], tilt=[])
     for k in range(n):
         t = k * DT_CTRL
         # 카메라가 찍는 순간 (fps 간격, 약간 들쭉날쭉)
@@ -129,6 +132,7 @@ def run(fps=15.0, lat_ms=None, noise_uv=0.003, noise_size=0.015, tremor=1.0, see
         log["act"].append(np.array(arm.grip_point()))
         log["cmd"].append(np.array(us[:5], float))
         log["moving"].append(moving)
+        log["tilt"].append(abs(math.degrees(K.fk(arm.joint_angles())[1] - K.HORIZONTAL)))
     return metrics(log, moves)
 
 
@@ -202,15 +206,24 @@ def metrics(log, moves):
             continue
         d /= L
         overs.append(max(0.0, ((A[i0 - int(0.3 / DT_CTRL):i1] - W[i0]) @ d).max()))
+    # 부드러움: 그리퍼 가속도 (위치를 3틱 평균해서 두 번 미분)
+    k3 = np.ones(3) / 3
+    P = np.stack([np.convolve(A[:, i], k3, mode="same") for i in range(3)], 1)
+    Acc = np.linalg.norm(np.diff(P, n=2, axis=0), axis=1) / DT_CTRL ** 2
+    am = calib[2:] & (t[2:] < t[-1] - 0.1)
+    acc = np.percentile(Acc[am], 95)
+    tilt = np.array(log["tilt"])[calib].max()
     return dict(over_mm=float(np.mean(overs) * 1000), over_max=float(np.max(overs) * 1000),lag_yaw=lags[0], lag_r=lags[1], lag_z=lags[2], err_mm=err_mv,
                 settle_ms=float(np.mean(settles)), settle_p90=float(np.percentile(settles, 90)),
-                still_mm=float(np.mean(sd) * 1000), chatter_us=float(chatter), jerk=float(jerk))
+                still_mm=float(np.mean(sd) * 1000), chatter_us=float(chatter), jerk=float(jerk),
+                acc=float(acc), tilt=float(tilt))
 
 
 def fmt(d):
     return (f"지연 회전 {d['lag_yaw']:4.0f} 거리 {d['lag_r']:4.0f} 높이 {d['lag_z']:4.0f}ms | 이동중 오차 {d['err_mm']:5.1f}mm | "
             f"정착 {d['settle_ms']:4.0f}ms (p90 {d['settle_p90']:4.0f}) | 정지 떨림 {d['still_mm']:4.1f}mm | "
-            f"서보 웅웅 {d['chatter_us']:5.0f}us/s | 끊김 {d['jerk']:.2f} | 지나침 {d['over_mm']:3.1f} (최대 {d['over_max']:3.1f})mm")
+            f"서보 웅웅 {d['chatter_us']:5.0f}us/s | 끊김 {d['jerk']:.2f} | 지나침 {d['over_mm']:3.1f} (최대 {d['over_max']:3.1f})mm | "
+            f"가속 {d['acc']:4.2f}m/s2 | 기울기 {d['tilt']:3.1f}도")
 
 
 if __name__ == "__main__":

@@ -18,16 +18,17 @@ TIE_EPS = 1e-3
 
 class AxisShaper:
     def __init__(self, start_us, max_vel=C.SHAPER_MAX_VEL_US, max_acc=C.SHAPER_MAX_ACC_US,
-                 snap=C.SHAPER_SNAP_US):
+                 snap=C.SHAPER_SNAP_US, eps=TIE_EPS):
         self.pos = float(start_us)
         self.vel = 0.0
         self.max_vel = max_vel
         self.max_acc = max_acc
         self.snap = snap
+        self.eps = eps            # 경계 여유 (펌웨어와 같은 us 단위는 TIE_EPS. m, rad 단위로 쓸 때는 더 작게)
 
     def update(self, target_us, dt):
         err = target_us - self.pos
-        if abs(err) <= self.snap + TIE_EPS and abs(self.vel) <= self.max_acc * dt + TIE_EPS:
+        if abs(err) <= self.snap + self.eps and abs(self.vel) <= self.max_acc * dt + self.eps:
             self.pos, self.vel = float(target_us), 0.0
             return self.pos
         # 남은 거리 안에서 멈출 수 있는 최대 속도
@@ -36,7 +37,7 @@ class AxisShaper:
         dv = self.max_acc * dt
         self.vel = min(max(v_des, self.vel - dv), self.vel + dv)
         step = self.vel * dt
-        if abs(step) >= abs(err) - TIE_EPS:   # 목표를 넘어가지 않게
+        if abs(step) >= abs(err) - self.eps:   # 목표를 넘어가지 않게
             step, self.vel = err, 0.0
         self.pos += step
         return self.pos

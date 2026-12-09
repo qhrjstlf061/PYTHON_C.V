@@ -32,6 +32,7 @@ import statistics
 
 from common import config as C
 from common import kinematics as K
+from common.motion import AxisShaper
 from common.teleop import HOME_TARGET
 from common.workspace import Workspace, to_cyl
 from cv.filters import OneEuro
@@ -76,6 +77,8 @@ class HandMapper:
         self.size0 = None
         self._calib = []
         self.cur = list(to_cyl(*HOME_TARGET))     # 지금 로봇에 주는 목표 (회전, 거리, 높이)
+        # 출발·멈춤 부드럽게 (축마다 사다리꼴 속도. 펌웨어와 같은 계산을 m, rad 단위로)
+        self.ease = [AxisShaper(v, snap=1e-4, eps=1e-6) for v in self.cur]
         self.want = list(self.cur)                # 손이 가리키는 목표
         self.grip = 0.0
         self.seen = False
@@ -239,10 +242,18 @@ class HandMapper:
             st[1] += d[1] * f
             st[2] += d[2] * f
         for i, k in enumerate(("yaw", "r", "z")):
-            lim = C.CV_RATE[k] * self.speed * dt
-            self.cur[i] += max(-lim, min(lim, st[i] - self.cur[i]))
+            vmax = C.CV_RATE[k] * self.speed
+            if C.CV_EASE_S > 0:                    # 천천히 출발, 미리 감속해서 지나치지 않고 멈춤
+                ax = self.ease[i]
+                ax.max_vel, ax.max_acc = vmax, vmax / C.CV_EASE_S
+                self.cur[i] = ax.update(st[i], dt)
+            else:                                  # 최고 속도로 바로 출발, 바로 멈춤
+                lim = vmax * dt
+                self.cur[i] += max(-lim, min(lim, st[i] - self.cur[i]))
+                self.ease[i].pos, self.ease[i].vel = self.cur[i], 0.0
         # 가는 길이 갈 수 없는 영역을 살짝 지나갈 때도 가장자리를 따라가게
         self.cur[1], self.cur[2], _ = self.reach.nearest(self.cur[1], self.cur[2])
+        self.ease[1].pos, self.ease[2].pos = self.cur[1], self.cur[2]
         yaw, r, z = self.cur
         return r * math.cos(yaw), r * math.sin(yaw), z
 

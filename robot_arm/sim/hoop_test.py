@@ -3,7 +3,8 @@
   1. 쌓기 / 골대 장면이 둘 다 만들어지는지
   2. 림 중심 위에서 떨어뜨린 블록 = 골 1개, 림 밖에서 떨어뜨린 블록 = 0개
   3. 로봇팔이 블록 자리에서 블록을 집어 30cm로 들고, 림 앞쪽 끝 + 5cm까지 뻗어 놓으면
-     골 1개인지, 가는 길에 팔이 골대(림, 백보드, 기둥)에 안 닿는지
+     골 1개인지, 가는 길에 팔이 골대(림, 백보드, 기둥)에 안 닿는지, 림 경고가 안 뜨는지
+  4. 림 바로 밑에서 위로 올리면 림에 걸리고 경고(rim_stuck)가 뜨는지
 
 config.py의 HOOP_* 값(골대 위치, 림 높이·지름)을 고친 뒤 이 시험으로 넣을 수 있는지 확인하세요.
 
@@ -91,10 +92,12 @@ def test_arm(arm=None, viewer=None):
     arm.reset_blocks()
     hoop = _hoop_geoms(arm)
     hits = {}
+    warned = [0]
 
     def tick():
         arm.send_us(tele.solve())
         arm.step()
+        warned[0] += arm.rim_stuck(tele.target)
         for c in arm.data.contact[:arm.data.ncon]:
             for a, b in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
                 if a in arm.arm_geoms and b in hoop:
@@ -170,7 +173,42 @@ def test_arm(arm=None, viewer=None):
     for (part, g), n in sorted(hits.items(), key=lambda kv: -kv[1]):
         print(f"  ! 팔이 골대에 닿음: {part} <-> {g} ({n * DT_CTRL:.2f}초)")
     print(f"  골: {arm.goals}개 (기대 1)")
-    ok &= held and not hits and arm.goals == 1
+    print(f"  림 경고: {'안 뜸 OK' if not warned[0] else f'{warned[0] * DT_CTRL:.1f}초 뜸 (잘못된 경고)'}")
+    ok &= held and not hits and arm.goals == 1 and not warned[0]
+    return ok
+
+
+def test_stuck():
+    """림 바로 밑에서 위로 올리면 걸리고 경고가 떠야 함. 옆에서 올리면 경고 없어야 함."""
+    hyaw = math.radians(C.HOOP_YAW_DEG)
+    near = C.HOOP_R - C.HOOP_RIM_D / 2
+    cases = (("림 앞쪽 끝 밑", hyaw - math.radians(12), near, True),
+             ("림 앞쪽 끝 밑 (정면)", hyaw, near - 0.02, True),
+             ("옆 (림 없는 쪽)", hyaw + math.radians(45), near, False))
+    ok = True
+    for name, yaw, r, want in cases:
+        tele = Teleop()
+        arm = SimArm(tele.solve(), game="hoop")
+        arm.reset_blocks()
+        warned = 0
+        for z0, z1, n in ((tele.target[2], 0.15, 100), (0.15, CARRY_Z, 150)):
+            sx, sy = tele.target[0], tele.target[1]
+            for k in range(1, n + 1):
+                f = k / n
+                tele.set_target(sx + (r * math.cos(yaw) - sx) * f, sy + (r * math.sin(yaw) - sy) * f,
+                                z0 + (z1 - z0) * f)
+                arm.send_us(tele.solve())
+                arm.step()
+                warned += arm.rim_stuck(tele.target)
+        for _ in range(50):
+            arm.send_us(tele.solve())
+            arm.step()
+            warned += arm.rim_stuck(tele.target)
+        gz = arm.grip_point()[2]
+        good = bool(warned) == want
+        print(f"  {name}에서 {CARRY_Z * 100:.0f}cm로 올림: 실제 높이 {gz * 100:.1f}cm, 경고 "
+              f"{'뜸' if warned else '안 뜸'} (기대 {'뜸' if want else '안 뜸'}) {'OK' if good else '실패'}")
+        ok &= good
     return ok
 
 
@@ -196,6 +234,8 @@ def main():
             results.append(test_arm(arm, v))
     else:
         results.append(test_arm())
+    print("[4] 림 밑에서 걸림 경고")
+    results.append(test_stuck())
     print("통과" if all(results) else "실패한 항목이 있음")
     return 0 if all(results) else 1
 

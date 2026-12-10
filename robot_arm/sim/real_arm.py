@@ -250,6 +250,10 @@ class RealArm:
     def tower_height(self):
         return None             # 실제 블록은 알 수 없음
 
+    def rim_stuck(self, target):
+        """쌍둥이 시뮬(config.py 골대 위치) 기준으로 짐작한 림 걸림."""
+        return self.twin.rim_stuck(target)
+
     def score(self):
         return None             # 실제 골은 알 수 없음
 

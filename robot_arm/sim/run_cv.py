@@ -221,6 +221,7 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top=None):
             tele.grip = mapper.grip
             arm.send_us(tele.solve())
             arm.step()
+            rim = arm.rim_stuck(tele.target) if hasattr(arm, "rim_stuck") else False
             tick += 1
 
             if viewer is not None:
@@ -230,7 +231,7 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top=None):
             if show and tick % 2 == 0:
                 robot = arm.status() if hasattr(arm, "status") else None
                 cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.score(), paused, src.fps,
-                                         robot=robot,
+                                         robot=robot, rim=rim,
                                          top=None if top is None else _top_info(top, tele, mapper)))
                 if not on_top:
                     _set_prop(getattr(cv2, "WND_PROP_TOPMOST", -1), 1)   # 3D 화면보다 앞에

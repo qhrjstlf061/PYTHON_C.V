@@ -4,6 +4,8 @@
 import { C, MotionShaper, ServoSim, usToAngle, gripToUs } from "./robot.js";
 
 export const DT_CTRL = () => 1 / C.CONTROL_HZ;
+const RIM_NEAR_M = 0.045;      // 림 파이프에서 이만큼 안(수평)이면 "림 밑" (sim_arm.py와 같음)
+const RIM_WARN_HOLD_S = 1.0;   // 림 경고를 띄운 뒤 유지하는 시간
 
 export class SimArm {
   constructor(mj, xml) {
@@ -23,6 +25,7 @@ export class SimArm {
     this.jntQpos = {};
     for (const n of C.JOINT_NAMES.slice(0, 5)) this.jntQpos[n] = m.jnt_qposadr[id("jnt", n)];
     this.gripSite = id("site", "grip_center");
+    this.rimBodies = ["wrist", "hand"].map((n) => id("body", n));   // 림 걸림 확인에 쓰는 손목, 손
     this.blockIds = [];
     for (let i = 0; i < C.N_BLOCKS; i++) this.blockIds.push(id("body", `block${i}`));
     this.game = C.GAME;            // "hoop" 골대에 넣기 / "stack" 탑 쌓기 (robot.xml도 이 장면으로 내보냄)
@@ -43,6 +46,8 @@ export class SimArm {
     this.apply(this.servos.map((s) => s.out));
     mj.mj_forward(m, d);
     this.above = this.blockPositions().map((p) => p[2] > C.HOOP_RIM_Z);
+    this.time = 0;
+    this.rimT = null;
   }
 
   resetBlocks() {
@@ -81,6 +86,7 @@ export class SimArm {
     const outs = this.servos.map((s, i) => s.update(shaped[i], dt)); // 서보
     this.apply(outs);
     for (let k = 0; k < this.substeps; k++) this.mj.mj_step(this.model, this.data);
+    this.time += this.substeps * this.model.opt.timestep;
     if (this.game === "hoop") this.countGoals();
     return shaped;
   }
@@ -97,6 +103,24 @@ export class SimArm {
       }
       this.above[i] = above;
     });
+  }
+
+  // 골대 모드: 그리퍼가 림 바로 밑에서 위로 가려는데 못 올라가는지 (림에 걸림). 화면 경고용, 제어 주기마다 부름.
+  // 그리퍼, 손, 손목 중 하나가 림 파이프 근처에서 림 높이 바로 아래에 있고, 목표는 그리퍼보다 2cm 넘게 위면 걸린 것
+  rimStuck(target) {
+    if (this.game !== "hoop") return false;
+    const g = this.gripPoint();
+    if (target[2] - g[2] > 0.02) {
+      const [hx, hy] = C.HOOP_XY;
+      const rc = C.HOOP_RIM_D / 2 + C.HOOP_TUBE;
+      const xp = this.data.xpos;
+      const pts = [g, ...this.rimBodies.map((b) => [xp[3 * b], xp[3 * b + 1], xp[3 * b + 2]])];
+      for (const p of pts) {
+        const near = Math.abs(Math.hypot(p[0] - hx, p[1] - hy) - rc) < RIM_NEAR_M;
+        if (near && C.HOOP_RIM_Z - 0.08 < p[2] && p[2] < C.HOOP_RIM_Z + 0.01) { this.rimT = this.time; break; }
+      }
+    }
+    return this.rimT !== null && this.time - this.rimT < RIM_WARN_HOLD_S;
   }
 
   // [이름, 수]: 골대 모드는 넣은 골 수, 쌓기 모드는 탑 층수

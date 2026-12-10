@@ -71,6 +71,8 @@ def draw_panel(state):
         sel = state["joint_mode"] and state["sel"] == i
         line(("> " if sel else "  ") + txt, (0, 255, 255) if sel else (210, 210, 210))
     y += 6
+    if state.get("rim"):
+        line("STUCK UNDER THE RIM! lift at the side, then turn", (80, 80, 255), 0.6, 28)
     if state.get("robot") is not None:
         text, ok = state["robot"]
         line(f"ROBOT: {text}", (120, 230, 120) if ok else (80, 80, 255), 0.6, 34)
@@ -180,7 +182,7 @@ def _run(arm, game="stack"):
 
             cv2.imshow("control", draw_panel(dict(
                 joint_mode=joint_mode, step=STEPS[step_i], tele=tele.status(), us=us,
-                q=q_show, sel=sel, score=arm.score(),
+                q=q_show, sel=sel, score=arm.score(), rim=arm.rim_stuck(tele.target),
                 robot=arm.status() if hasattr(arm, "status") else None)))
 
             next_t += DT_CTRL

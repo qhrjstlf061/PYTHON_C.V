@@ -25,6 +25,10 @@ from sim import model_builder  # noqa: E402
 DT_CTRL = 1.0 / C.CONTROL_HZ
 
 
+RIM_NEAR_M = 0.045       # 림 파이프에서 이만큼 안(수평)이면 "림 밑" (손가락, 블록이 앞으로 2cm쯤 나와 있음)
+RIM_WARN_HOLD_S = 1.0    # 림 경고를 띄운 뒤 유지하는 시간 (깜빡이지 않게)
+
+
 class ServoSim:
     """서보 한 개의 현실 특성."""
 
@@ -71,6 +75,7 @@ class SimArm:
         self.act = {n: self.model.actuator(n).id for n in list(C.JOINT_NAMES[:5]) + ["finger_l", "finger_r"]}
         self.jnt_qpos = {n: self.model.jnt_qposadr[self.model.joint(n).id] for n in C.JOINT_NAMES[:5]}
         self.grip_site = self.model.site("grip_center").id
+        self.rim_bodies = [self.model.body(n).id for n in ("wrist", "hand")]   # 림 걸림 확인에 쓰는 손목, 손
         self.block_ids = [self.model.body(f"block{i}").id for i in range(C.N_BLOCKS)]
         arm_bodies = {self.model.body(n).id for n in
                       ("base", "upper_arm", "forearm", "wrist", "hand", "finger_l", "finger_r")}
@@ -93,6 +98,7 @@ class SimArm:
         self._apply([s.out for s in self.servos])
         mujoco.mj_forward(self.model, self.data)
         self._above = [p[2] > C.HOOP_RIM_Z for p in self.block_positions()]
+        self._rim_t = None
 
     def reset_blocks(self):
         for i, bid in enumerate(self.block_ids):
@@ -141,6 +147,26 @@ class SimArm:
                 if not (holding and np.linalg.norm(p - gp) < C.BLOCK * 0.75):
                     self.goals += 1
             self._above[i] = above
+
+    def rim_stuck(self, target):
+        """골대 모드: 그리퍼가 림 바로 밑에서 위로 가려는데 못 올라가는지 (림에 걸림). 화면 경고용, 제어 주기마다 부름.
+
+        그리퍼, 손, 손목 중 하나가 림 파이프 근처(수평 RIM_NEAR_M 안)에서 림 높이 바로 아래에 있고, 목표는
+        그리퍼보다 2cm 넘게 위에 있으면 걸린 것으로 봄 (거기서는 위로 가면 림에 닿음).
+        한 번 뜨면 RIM_WARN_HOLD_S초 동안 유지."""
+        if self.game != "hoop":
+            return False
+        g = self.grip_point()
+        now = self.data.time
+        if target[2] - g[2] > 0.02:
+            hx, hy = C.HOOP_XY
+            rc = C.HOOP_RIM_D / 2 + C.HOOP_TUBE
+            for p in [g] + [self.data.xpos[b] for b in self.rim_bodies]:
+                near = abs(math.hypot(p[0] - hx, p[1] - hy) - rc) < RIM_NEAR_M
+                if near and C.HOOP_RIM_Z - 0.08 < p[2] < C.HOOP_RIM_Z + 0.01:
+                    self._rim_t = now
+                    break
+        return self._rim_t is not None and now - self._rim_t < RIM_WARN_HOLD_S
 
     # ----- 상태 읽기 -----
     def floor_hits(self):

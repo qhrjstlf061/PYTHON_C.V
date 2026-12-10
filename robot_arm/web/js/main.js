@@ -15,7 +15,7 @@ import { View } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const state = { ready: false, mode: null, paused: false, mirror: true, tower: 0, score: ["TOWER", 0], ended: false, simT: 0, ticks: 0 };
+const state = { ready: false, mode: null, paused: false, mirror: true, tower: 0, score: ["TOWER", 0], rim: false, ended: false, simT: 0, ticks: 0 };
 window.__robot = state;   // 자동 시험에서 읽음
 
 let arm, tele, mapper, view, tracker = null, trackerPromise = null, fake = null;
@@ -225,6 +225,7 @@ function controlTick() {
   tele.grip = mapper.grip;
   arm.sendUs(tele.solve());
   arm.step();
+  state.rim = arm.rimStuck(tele.target);       // 골대 모드: 림 밑에서 걸림
   state.simT += dt;
   state.ticks += 1;
   if (state.ticks % 10 === 0) updateScore();
@@ -313,7 +314,8 @@ function drawHud() {
   const [yaw, r, z] = mapper.cur;
   const sgn = yaw * 180 / Math.PI;
   put("sPose", `회전 ${sgn >= 0 ? "+" : ""}${sgn.toFixed(0)}° · 거리 ${(r * 100).toFixed(1)} · 높이 ${(z * 100).toFixed(1)}cm`, "dim");
-  if (!tele.ok) put("sArm", `팔: 한계 (${REASON[tele.reason] || tele.reason})`, "red");
+  if (state.rim) put("sArm", "팔: 림에 걸림", "red");
+  else if (!tele.ok) put("sArm", `팔: 한계 (${REASON[tele.reason] || tele.reason})`, "red");
   else if (mapper.edge) put("sArm", "팔: 가장자리 (더 못 가요)", "yellow");
   else if (mapper.locked !== null) put("sArm", !hoop() && mapper.locked === mapper.slots.length - 1 ? "팔: 탑 위에 딱 맞춤" : "팔: 블록 자리에 딱 맞춤", "green");
   else put("sArm", "팔: 정상", "green");
@@ -322,6 +324,7 @@ function drawHud() {
   state.drawFps = drawFps; state.detFps = detFps; state.detMs = detMs;
   put("fps", state.mode === "camera" ? `화면 ${drawFps.toFixed(0)} · 손 ${detFps.toFixed(0)} fps` : "", "");
   $("pausedTag").style.display = state.paused ? "block" : "none";
+  $("rimTag").style.display = state.rim && !state.paused ? "block" : "none";
   $("bPause").textContent = state.paused ? "계속" : "멈춤";
   $("bPause").classList.toggle("on", state.paused);
   $("bMirror").classList.toggle("on", state.mirror);

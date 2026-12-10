@@ -138,7 +138,7 @@ def _top_map(img, top):
     _text(img, s, (x0 + 4, y0 + 16), YELLOW if top.get("status", "ok") != "ok" else WHITE, 0.45)
 
 
-def draw_hud(frame, obs, mapper, tele, score, paused, fps, size=C.CV_FRAME_SIZE, robot=None, top=None):
+def draw_hud(frame, obs, mapper, tele, score, paused, fps, size=C.CV_FRAME_SIZE, robot=None, top=None, rim=False):
     if frame is None:
         img = np.full((size[1], size[0], 3), 45, np.uint8)
     else:
@@ -181,6 +181,13 @@ def draw_hud(frame, obs, mapper, tele, score, paused, fps, size=C.CV_FRAME_SIZE,
         tw = _width(s, 0.9, 2)
         _shade(img, w // 2 - tw // 2 - 14, h // 2 - 34, w // 2 + tw // 2 + 14, h // 2 + 14)
         _text(img, s, (w // 2 - tw // 2, h // 2), YELLOW, 0.9, 2)
+
+    if rim:                                       # 골대 모드: 림 밑에서 걸림
+        s1, s2 = "STUCK UNDER THE RIM!", "lift at the side, then turn to the hoop"
+        tw = max(_width(s1, 0.8, 2), _width(s2, 0.6, 1))
+        _shade(img, w // 2 - tw // 2 - 14, h - 100, w // 2 + tw // 2 + 14, h - 34, 0.75)
+        _text(img, s1, (w // 2 - _width(s1, 0.8, 2) // 2, h - 72), RED, 0.8, 2)
+        _text(img, s2, (w // 2 - _width(s2, 0.6, 1) // 2, h - 46), WHITE, 0.6)
 
     _shade(img, 0, h - 26, w, h)
     _text(img, KEYS_HELP, (10, h - 9), (210, 210, 210), 0.45)

@@ -29,7 +29,7 @@
   -90.0
  ],
  "CV_V_RANGE": [
-  0.2,
+  0.35,
   0.75
  ],
  "CV_Z_RANGE": [
@@ -100,7 +100,7 @@
  "TILT_DEG_PER_CM": 3.0,
  "TILT_MAX_DEG": 30.0,
  "CV_Z_KNEE": [
-  0.28,
+  0.43,
   0.2
  ],
  "CV_GRIP_OPEN_CONFIRM_S": 0.1,

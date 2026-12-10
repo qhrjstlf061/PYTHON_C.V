@@ -91,17 +91,20 @@ def make_source(args):
 
 def make_arm(args):
     if args.real is None:
-        return SimArm()
+        return SimArm(game=args.game)
     from sim.real_arm import RealArm
-    return RealArm(None if args.real == "auto" else args.real)
+    return RealArm(None if args.real == "auto" else args.real, game=args.game)
 
 
 def run(args):
+    if getattr(args, "game", None) is None or args.source == "fake":
+        args.game = "stack" if args.source == "fake" else C.GAME     # 가짜 손 데모는 탑 쌓기용
     arm = make_arm(args)
     tele = Teleop()
     arm.reset(tele.solve())
     arm.reset_blocks()
     mapper = HandMapper()
+    mapper.set_game(args.game)
     if args.grip:
         mapper.grip_mode = args.grip
     if args.no_assist:
@@ -120,8 +123,12 @@ def run(args):
     with viewer_ctx as viewer:
         if viewer is not None:
             # 로봇 뒤에서 앞을 보는 시점: 화면 오른쪽 = 로봇 오른쪽 = 내 손 오른쪽
-            viewer.cam.lookat[:] = (0.15, 0.0, 0.08)
-            viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 0.75, 0, -35
+            if args.game == "hoop":                       # 골대까지 보이게 조금 멀리, 높이
+                viewer.cam.lookat[:] = (0.2, 0.0, 0.15)
+                viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 0.95, 0, -30
+            else:
+                viewer.cam.lookat[:] = (0.15, 0.0, 0.08)
+                viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 0.75, 0, -35
         try:
             return _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top)
         finally:
@@ -222,7 +229,7 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top=None):
                 viewer.sync()
             if show and tick % 2 == 0:
                 robot = arm.status() if hasattr(arm, "status") else None
-                cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.tower_height(), paused, src.fps,
+                cv2.imshow(WIN, draw_hud(frame, obs, mapper, tele, arm.score(), paused, src.fps,
                                          robot=robot,
                                          top=None if top is None else _top_info(top, tele, mapper)))
                 if not on_top:
@@ -275,6 +282,11 @@ def _loop(args, arm, tele, mapper, src, viewer, fake, realtime, show, top=None):
                 cv2.destroyAllWindows()
             except cv2.error:
                 pass
+    if args.game == "hoop":
+        sc = arm.score()
+        if sc is not None:
+            print(f"골: {sc[1]}개")
+        return None if sc is None else sc[1]
     h = arm.tower_height()
     if h is not None:
         print(f"탑 높이: {h}층")
@@ -288,6 +300,8 @@ def main():
     ap.add_argument("--source", choices=["camera", "fake"], default="camera",
                     help="fake = 웹캠 없이 가짜 손으로 시험")
     ap.add_argument("--layers", type=int, default=3, help="가짜 손이 쌓을 층수")
+    ap.add_argument("--game", choices=["hoop", "stack"], default=None,
+                    help=f"hoop 골대에 넣기 / stack 탑 쌓기 (기본 {C.GAME}, 가짜 손은 stack)")
     ap.add_argument("--no-mirror", action="store_true", help="거울 모드 끄기")
     ap.add_argument("--grip", choices=["fist", "pinch"], default=None,
                     help="그리퍼 조종: fist 주먹 쥐기 / pinch 엄지-검지 집기 (기본은 config.py)")

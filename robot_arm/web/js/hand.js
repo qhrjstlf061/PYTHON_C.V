@@ -49,12 +49,37 @@ function map(x, src, dst) {
   return dst[0] + f * (dst[1] - dst[0]);
 }
 
+// 한 축(회전, 거리, 높이)을 목표 쪽으로 한 주기 옮김 -> [새 위치, 새 속도]
+// 최고 속도의 free배까지는 바로 내고 (작은 고침은 늦지 않게), 나머지는 easeS초에 걸쳐 올림.
+// 멈출 때는 남은 거리에서 멈출 수 있게 미리 감속 (지나치지 않음)
+export function easeAxis(pos, vel, target, vmax, dt, easeS = C.CV_EASE_S, free = C.CV_EASE_FREE) {
+  const err = target - pos;
+  const acc = (vmax * (1 - free)) / easeS;
+  const vFree = free * vmax;
+  if (Math.abs(err) < 1e-7 && Math.abs(vel) <= vFree + acc * dt) return [target, 0];
+  const vDes = Math.sign(err) * Math.min(vmax, vFree + Math.sqrt(2 * acc * Math.abs(err)));
+  const jump = Math.abs(vel) <= vFree || Math.abs(vDes) <= vFree ? vFree : 0;
+  const lim = acc * dt + jump;
+  const v = clamp(vDes, vel - lim, vel + lim);
+  const step = v * dt;
+  if (Math.abs(step) >= Math.abs(err)) return [target, 0];
+  return [pos + step, v];
+}
+
+// 손 화면 세로 위치 v -> 잡는 지점 높이. 무릎(CV_Z_KNEE) 위쪽은 더 빠르게 올라감
+export function handZ(v) {
+  const [kv, kz] = C.CV_Z_KNEE;
+  if (v < kv) return map(v, [C.CV_V_RANGE[0], kv], [C.CV_Z_RANGE[0], kz]);
+  return map(v, [kv, C.CV_V_RANGE[1]], [kz, C.CV_Z_RANGE[1]]);
+}
+
 // 반대 방향: 로봇 목표 -> 그 목표를 가리키는 손의 (u, v, size). 가짜 손 시험용
 export function handFor(yaw, r, z, size0, gain = C.CV_R_GAIN) {
   const inv = (y, src, dst) => src[0] + ((y - dst[0]) / (dst[1] - dst[0])) * (src[1] - src[0]);
-  return [inv(deg(yaw), C.CV_U_RANGE, C.CV_YAW_RANGE_DEG),
-    inv(z, C.CV_V_RANGE, C.CV_Z_RANGE),
-    size0 * (1 + (r - C.CV_R_MID) / gain)];
+  const [kv, kz] = C.CV_Z_KNEE;
+  const v = z > kz ? inv(z, [C.CV_V_RANGE[0], kv], [C.CV_Z_RANGE[0], kz])
+    : inv(z, [kv, C.CV_V_RANGE[1]], [kz, C.CV_Z_RANGE[1]]);
+  return [inv(deg(yaw), C.CV_U_RANGE, C.CV_YAW_RANGE_DEG), v, size0 * (1 + (r - C.CV_R_MID) / gain)];
 }
 
 function median(a) {
@@ -63,8 +88,9 @@ function median(a) {
   return n % 2 ? s[(n - 1) / 2] : 0.5 * (s[n / 2 - 1] + s[n / 2]);
 }
 
-// 맞추기 보조 자리 [회전, 거리]: 블록 트레이 자리들과 탑 자리 (마지막)
-export function assistSlots() {
+// 맞추기 보조 자리 [회전, 거리]: 블록 트레이 자리들과 탑 자리 (마지막). 골대 모드는 블록 자리만
+export function assistSlots(game = "stack") {
+  if (game === "hoop") return C.HOOP_BLOCK_YAWS_DEG.map((y) => [rad(y), C.TRAY_R]);
   const slots = C.TRAY_YAWS_DEG.map((y) => [rad(y), C.TRAY_R]);
   slots.push([rad(C.TOWER_YAW_DEG), C.TOWER_R]);
   return slots;
@@ -86,6 +112,7 @@ export class HandMapper {
     this.size0 = null;
     this.calib = [];
     this.cur = toCyl(...C.HOME_TARGET);        // 지금 로봇에 주는 목표 (회전, 거리, 높이)
+    this.curVel = [0, 0, 0];                   // 목표가 움직이는 속도 (출발·멈춤 부드럽게, easeAxis)
     this.want = this.cur.slice();              // 손이 가리키는 목표
     this.grip = 0;
     this.seen = false;
@@ -96,6 +123,7 @@ export class HandMapper {
     this.holding = false;                      // 손 모양이 바뀌는 중이라 목표를 멈춰 둔 상태
     this.holdStart = null;
     this.holdUntil = null;
+    this.openSince = null;                     // 편 손이 처음 보인 때 (놓기 확인용)
     this.sizeOff = 0;                          // 손 모양이 바뀐 뒤 맞춘 손 크기 보정
     this.holdSizes = [];
     this.rawR = this.want[1];                  // 갈 수 있는 곳으로 옮기기 전의 거리
@@ -105,11 +133,14 @@ export class HandMapper {
     this.peak = 0;                             // 최근 가장 빨랐던 손 목표 속도 (멈추는 중인지 알려고)
     this.still = this.cur.slice();             // 멈춤 구간을 적용한 목표
     this.assist = C.CV_ASSIST;                 // 맞추기 보조 켜짐
+    this.game = "stack";                       // "stack" 탑 쌓기 / "hoop" 골대 (보조 자리, 화면 표시)
     this.slots = assistSlots();
+    this.speedMul = C.CV_SPEED;                // 따라가는 속도 배율
     this.locked = null;                        // 보조가 끌어당기는 자리 번호 (화면 표시용)
   }
 
   stopPredict() { this.vel = [0, 0, 0]; this.tWant = null; this.peak = 0; }
+  setGame(game) { this.game = game; this.slots = assistSlots(game); }
   speed(r) { return Math.hypot(this.vel[0] * r, this.vel[1], this.vel[2]); }
 
   recalibrate() { this.size0 = null; this.calib = []; this.sizeOff = 0; }
@@ -130,7 +161,7 @@ export class HandMapper {
     if (gone === null || gone > C.CV_LOST_RESET_S) {
       [this.fU, this.fV, this.fS].forEach((f) => f.reset());
       this.sizeOff = 0;
-      this.holdStart = this.holdUntil = null;
+      this.holdStart = this.holdUntil = this.openSince = null;
       this.holding = false;
       this.stopPredict();
     } else {
@@ -157,7 +188,14 @@ export class HandMapper {
     // 잡기 / 놓기 (중간 값에서는 이전 상태 유지)
     const [x, closeAt, openAt] = this.gripSignal(obs);
     if (this.grip < 0.5 && x < closeAt) { this.grip = 1; this.holdUntil = t + C.CV_GRIP_HOLD_S; }
-    else if (this.grip > 0.5 && x > openAt) { this.grip = 0; this.holdUntil = t + C.CV_GRIP_HOLD_S; }
+    else if (this.grip > 0.5 && x > openAt) {
+      if (this.openSince === null) this.openSince = t;
+      if (t - this.openSince >= C.CV_GRIP_OPEN_CONFIRM_S - 1e-9) {    // 한 순간 튄 값으로 놓치지 않게
+        this.grip = 0;
+        this.holdUntil = t + C.CV_GRIP_HOLD_S;
+      }
+    }
+    if (!(this.grip > 0.5 && x > openAt)) this.openSince = null;
 
     // 손 모양이 바뀌는 중(중간 값)이거나 막 바뀌었으면 목표를 멈춰 둠
     const changing = (closeAt <= x && x <= openAt) || (this.holdUntil !== null && t < this.holdUntil);
@@ -179,7 +217,7 @@ export class HandMapper {
     this.holdSizes = [];
 
     const yaw = rad(map(u, C.CV_U_RANGE, C.CV_YAW_RANGE_DEG));
-    const z = map(v, C.CV_V_RANGE, C.CV_Z_RANGE);
+    const z = handZ(v);
     let r;
     if (s === null) r = this.want[1];                          // 기준 크기를 정하는 동안은 거리 유지
     else r = clamp(C.CV_R_MID + this.rGain * (s + this.sizeOff - 1), C.CV_R_RANGE[0], C.CV_R_RANGE[1]);
@@ -259,8 +297,14 @@ export class HandMapper {
       st[2] += d[2] * f;
     }
     ["yaw", "r", "z"].forEach((k, i) => {
-      const lim = C.CV_RATE[k] * dt;
-      this.cur[i] += clamp(st[i] - this.cur[i], -lim, lim);
+      const vmax = C.CV_RATE[k] * this.speedMul;
+      if (C.CV_EASE_S > 0 && C.CV_EASE_FREE < 1) {
+        [this.cur[i], this.curVel[i]] = easeAxis(this.cur[i], this.curVel[i], st[i], vmax, dt);
+      } else {                                 // 최고 속도로 바로 출발, 바로 멈춤
+        const lim = vmax * dt;
+        this.cur[i] += clamp(st[i] - this.cur[i], -lim, lim);
+        this.curVel[i] = 0;
+      }
     });
     const [r, z] = this.reach.nearest(this.cur[1], this.cur[2]);
     this.cur[1] = r; this.cur[2] = z;

@@ -30,7 +30,8 @@ export class View {
     // 로봇 뒤에서 앞을 보는 시점 (파이썬 화면과 같음): 화면 오른쪽 = 로봇 오른쪽
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.01, 10);
     this.camera.up.set(0, 0, 1);
-    this.lookat = new THREE.Vector3(0.15, 0, 0.08);
+    this.hoop = arm.game === "hoop";
+    this.lookat = this.hoop ? new THREE.Vector3(0.2, 0, 0.15) : new THREE.Vector3(0.15, 0, 0.08);   // 골대 모드는 골대까지 보이게
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.target.copy(this.lookat);
     this.controls.enableDamping = true;
@@ -116,7 +117,7 @@ export class View {
     const el = ((portrait ? -50 : -35) * Math.PI) / 180;
     const half = Math.atan(Math.tan(((cam.fov / 2) * Math.PI) / 180) * a);   // 가로 시야의 절반
     const fit = 0.31 / Math.tan(half);                                       // 좌우 약 ±31cm가 보이는 거리
-    const dist = portrait ? Math.max(0.5, fit) : Math.max(0.75, fit);
+    const dist = (portrait ? Math.max(0.5, fit) : Math.max(0.75, fit)) * (this.hoop ? 1.25 : 1);
     cam.position.set(this.lookat.x - dist * Math.cos(el), this.lookat.y, this.lookat.z - dist * Math.sin(el));
     this.fitOffset();
     this.controls.target.copy(this.lookat);

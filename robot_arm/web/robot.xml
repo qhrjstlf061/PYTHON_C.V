@@ -37,8 +37,26 @@
           size="0.1375 0.0775 0.003" rgba="0.12 0.12 0.14 1"/>
     <geom name="pedestal" class="visual" type="box" pos="0 0 0.027499999999999997"
           size="0.032 0.028 0.027499999999999997" rgba="0.15 0.15 0.18 1"/>
-    <geom name="tower_mark" class="visual" type="box" pos="0.13000000000000003 -0.22516660498395405 0.0006"
-          size="0.022 0.022 0.0005" quat="0.866025 0 0 -0.500000" rgba="0.9 0.2 0.2 0.5"/>
+    <geom name="rim0" type="capsule" fromto="0.39800 0.00000 0.24200 0.38902 0.04516 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim1" type="capsule" fromto="0.38902 0.04516 0.24200 0.36344 0.08344 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim2" type="capsule" fromto="0.36344 0.08344 0.24200 0.32516 0.10902 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim3" type="capsule" fromto="0.32516 0.10902 0.24200 0.28000 0.11800 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim4" type="capsule" fromto="0.28000 0.11800 0.24200 0.23484 0.10902 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim5" type="capsule" fromto="0.23484 0.10902 0.24200 0.19656 0.08344 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim6" type="capsule" fromto="0.19656 0.08344 0.24200 0.17098 0.04516 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim7" type="capsule" fromto="0.17098 0.04516 0.24200 0.16200 0.00000 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim8" type="capsule" fromto="0.16200 0.00000 0.24200 0.17098 -0.04516 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim9" type="capsule" fromto="0.17098 -0.04516 0.24200 0.19656 -0.08344 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim10" type="capsule" fromto="0.19656 -0.08344 0.24200 0.23484 -0.10902 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim11" type="capsule" fromto="0.23484 -0.10902 0.24200 0.28000 -0.11800 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim12" type="capsule" fromto="0.28000 -0.11800 0.24200 0.32516 -0.10902 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim13" type="capsule" fromto="0.32516 -0.10902 0.24200 0.36344 -0.08344 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim14" type="capsule" fromto="0.36344 -0.08344 0.24200 0.38902 -0.04516 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="rim15" type="capsule" fromto="0.38902 -0.04516 0.24200 0.39800 -0.00000 0.24200" size="0.008" rgba="0.95 0.45 0.1 1"/>
+    <geom name="hoop_bracket" type="box" pos="0.42600 0.00000 0.24200" size="0.022 0.03 0.008" quat="1.000000 0 0 0.000000" rgba="0.95 0.45 0.1 1"/>
+    <geom name="hoop_board" type="box" pos="0.44600 0.00000 0.35000" size="0.004 0.225 0.15000" quat="1.000000 0 0 0.000000" rgba="0.85 0.9 0.95 0.35"/>
+    <geom name="hoop_postl" type="box" pos="0.46100 0.23500 0.25000" size="0.01 0.01 0.25000" quat="1.000000 0 0 0.000000" rgba="0.75 0.76 0.78 1"/>
+    <geom name="hoop_postr" type="box" pos="0.46100 -0.23500 0.25000" size="0.01 0.01 0.25000" quat="1.000000 0 0 0.000000" rgba="0.75 0.76 0.78 1"/>
     
 
     <body name="base" pos="0 0 0">
@@ -52,12 +70,12 @@
         <geom class="link" pos="0 0 0.0525" size="0.012 0.028 0.040499999999999994" mass="0.05"/>
 
         <body name="forearm" pos="0 0 0.105">
-          <joint name="elbow" axis="0 1 0" range="-1.0471975511965976 2.0943951023931953"/>
+          <joint name="elbow" axis="0 1 0" range="-0.9424777960769379 2.0943951023931953"/>
           <geom name="elbow_servo" type="box" pos="0 0 0.006" size="0.02 0.02 0.01" mass="0.06" rgba="0.1 0.1 0.12 1"/>
           <geom class="link" pos="0 0 0.05" size="0.012 0.026 0.046" mass="0.03"/>
 
           <body name="wrist" pos="0 0 0.1">
-            <joint name="wrist_pitch" axis="0 1 0" range="-1.5707963267948966 0.4363323129985824"/>
+            <joint name="wrist_pitch" axis="0 1 0" range="-1.5079644737231008 0.4363323129985824"/>
             <geom name="wrist_servo" type="box" pos="0 0 0.02" size="0.02 0.012 0.016" mass="0.08" rgba="0.1 0.1 0.12 1"/>
 
             <body name="hand" pos="0 0 0.04">
@@ -88,27 +106,27 @@
       <freejoint name="block0"/>
       <geom class="block" size="0.02 0.02 0.02" rgba="0.95 0.35 0.3 1"/>
     </body>
-    <body name="block1" pos="0.07717845962875977 0.26915327486272933 0.02" quat="0.798636 0 0 0.601815">
+    <body name="block1" pos="0.07246933262870581 0.27045923136093913 0.02" quat="0.793353 0 0 0.608761">
       <freejoint name="block1"/>
       <geom class="block" size="0.02 0.02 0.02" rgba="0.3 0.7 0.95 1"/>
     </body>
-    <body name="block2" pos="0.1483773939852974 0.2374534669237993 0.02" quat="0.874620 0 0 0.484810">
+    <body name="block2" pos="0.14000000000000004 0.24248711305964282 0.02" quat="0.866025 0 0 0.500000">
       <freejoint name="block2"/>
       <geom class="block" size="0.02 0.02 0.02" rgba="0.35 0.85 0.45 1"/>
     </body>
-    <body name="block3" pos="0.2080805511336704 0.18735656978048032 0.02" quat="0.933580 0 0 0.358368">
+    <body name="block3" pos="0.19798989873223333 0.1979898987322333 0.02" quat="0.923880 0 0 0.382683">
       <freejoint name="block3"/>
       <geom class="block" size="0.02 0.02 0.02" rgba="0.95 0.8 0.3 1"/>
     </body>
-    <body name="block4" pos="0.2516623329637668 0.12274392110094169 0.02" quat="0.974370 0 0 0.224951">
+    <body name="block4" pos="0.19798989873223333 -0.1979898987322333 0.02" quat="0.923880 0 0 -0.382683">
       <freejoint name="block4"/>
       <geom class="block" size="0.02 0.02 0.02" rgba="0.95 0.35 0.3 1"/>
     </body>
-    <body name="block5" pos="0.2757461708434183 0.0486214897467405 0.02" quat="0.996195 0 0 0.087156">
+    <body name="block5" pos="0.14000000000000004 -0.24248711305964282 0.02" quat="0.866025 0 0 -0.500000">
       <freejoint name="block5"/>
       <geom class="block" size="0.02 0.02 0.02" rgba="0.3 0.7 0.95 1"/>
     </body>
-    <body name="block6" pos="0.27846613070311654 -0.029267969714942974 0.02" quat="0.998630 0 0 -0.052336">
+    <body name="block6" pos="0.07246933262870581 -0.27045923136093913 0.02" quat="0.793353 0 0 -0.608761">
       <freejoint name="block6"/>
       <geom class="block" size="0.02 0.02 0.02" rgba="0.35 0.85 0.45 1"/>
     </body>
@@ -123,8 +141,8 @@
   <actuator>
     <position name="base_yaw" joint="base_yaw" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 1.5707963267948966" forcerange="-0.92 0.92"/>
     <position name="shoulder" joint="shoulder" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 1.5707963267948966" forcerange="-2.1 2.1"/>
-    <position name="elbow" joint="elbow" kp="60" kv="1.5" ctrlrange="-1.0471975511965976 2.0943951023931953" forcerange="-2.1 2.1"/>
-    <position name="wrist_pitch" joint="wrist_pitch" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 0.4363323129985824" forcerange="-0.92 0.92"/>
+    <position name="elbow" joint="elbow" kp="60" kv="1.5" ctrlrange="-0.9424777960769379 2.0943951023931953" forcerange="-2.1 2.1"/>
+    <position name="wrist_pitch" joint="wrist_pitch" kp="60" kv="1.5" ctrlrange="-1.5079644737231008 0.4363323129985824" forcerange="-0.92 0.92"/>
     <position name="wrist_roll" joint="wrist_roll" kp="60" kv="1.5" ctrlrange="-1.5707963267948966 1.5707963267948966" forcerange="-0.92 0.92"/>
     <position name="finger_l" joint="finger_l" kp="400" kv="4" ctrlrange="0 0.028" forcerange="-8.0 8.0"/>
     <position name="finger_r" joint="finger_r" kp="400" kv="4" ctrlrange="0 0.028" forcerange="-8.0 8.0"/>

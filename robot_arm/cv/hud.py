@@ -40,7 +40,7 @@ def _width(s, scale=0.55, thick=1):
     return cv2.getTextSize(s, FONT, scale, thick)[0][0]
 
 
-def _status_lines(mapper, tele, tower, robot=None):
+def _status_lines(mapper, tele, score, robot=None):
     """(글자, 색, 크기, 굵기) 목록. robot = 실제 로봇 상태 (글자, 정상인지) 또는 None"""
     closed = mapper.grip > 0.5
     yaw, r, z = mapper.cur
@@ -71,7 +71,8 @@ def _status_lines(mapper, tele, tower, robot=None):
         if getattr(mapper, "slot_kind", "board") == "top":
             what = f"block {mapper.locked + 1}"
         else:
-            what = "tower" if mapper.locked == len(mapper.slots) - 1 else f"block spot {mapper.locked + 1}"
+            last_tower = getattr(mapper, "game", "stack") == "stack" and mapper.locked == len(mapper.slots) - 1
+            what = "tower" if last_tower else f"block spot {mapper.locked + 1}"
         lines.append((f"ASSIST: locked on {what}", GREEN))
     else:
         lines.append(("ASSIST: on", WHITE))
@@ -80,8 +81,9 @@ def _status_lines(mapper, tele, tower, robot=None):
         text, ok = robot
         lines.append((f"ROBOT: {text}", GREEN if ok else RED))
     out = [(s, c, 0.55, 1) for s, c in lines]
-    if tower is not None:
-        out.append((f"TOWER: {tower}", (255, 200, 120), 0.8, 2))
+    if score is not None:                         # ("TOWER", 층수) 또는 ("HOOP", 골 수)
+        name = "GOALS" if score[0] == "HOOP" else score[0]
+        out.append((f"{name}: {score[1]}", (255, 200, 120), 0.8, 2))
     return out
 
 
@@ -101,7 +103,11 @@ def _reach_bar(img, mapper):
     band = mapper.reach.r_band(mapper.cur[2])
     if band is not None:
         cv2.rectangle(img, (bx, bar_y(band[1])), (bx + 14, bar_y(band[0])), (70, 140, 70), -1)
-    for r, name in ((C.TRAY_R, "tray"), (C.TOWER_R, "tower")):
+    if getattr(mapper, "game", "stack") == "hoop":
+        marks = ((C.TRAY_R, "tray"), (C.HOOP_R - C.HOOP_RIM_D / 2, "rim"))     # rim = 림 앞쪽 끝
+    else:
+        marks = ((C.TRAY_R, "tray"), (C.TOWER_R, "tower"))
+    for r, name in marks:
         y = bar_y(r)
         cv2.line(img, (bx - 4, y), (bx + 18, y), WHITE, 1, cv2.LINE_AA)
         _text(img, name, (bx - 44, y + 4), WHITE, 0.4)
@@ -132,7 +138,7 @@ def _top_map(img, top):
     _text(img, s, (x0 + 4, y0 + 16), YELLOW if top.get("status", "ok") != "ok" else WHITE, 0.45)
 
 
-def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE, robot=None, top=None):
+def draw_hud(frame, obs, mapper, tele, score, paused, fps, size=C.CV_FRAME_SIZE, robot=None, top=None):
     if frame is None:
         img = np.full((size[1], size[0], 3), 45, np.uint8)
     else:
@@ -151,7 +157,7 @@ def draw_hud(frame, obs, mapper, tele, tower, paused, fps, size=C.CV_FRAME_SIZE,
         draw_hand(img, obs, mapper.grip > 0.5)
 
     # 왼쪽 위: 상태
-    lines = _status_lines(mapper, tele, tower, robot)
+    lines = _status_lines(mapper, tele, score, robot)
     pw = max(_width(s, sc, th) for s, _, sc, th in lines) + 20
     ph = 12 + 26 * (len(lines) - 1) + (34 if lines[-1][3] > 1 else 16)
     _shade(img, 0, 0, pw, ph)

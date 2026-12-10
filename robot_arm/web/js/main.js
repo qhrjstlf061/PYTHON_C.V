@@ -3,7 +3,7 @@
 //   20ms마다: HandMapper.step -> Teleop(IK) -> 6개 펄스 -> SimArm (지연, 펌웨어, 서보, MuJoCo)
 //
 // 주소 뒤에 붙이는 옵션 (시험용)
-//   ?fake=3        가짜 손으로 3층 쌓기 데모 (1~5)
+//   ?fake=3        가짜 손으로 3층 쌓기 데모 (1~5, 쌓기 모드일 때만. config.py GAME = "stack"으로 내보낸 경우)
 //   &fast=1        가짜 손을 실제 시간보다 빠르게 (자동 시험용)
 //   &sens=0|1|2    거리 감도 보통 / 높게 / 최고
 //   &grip=fist|pinch  그리퍼 조종: 주먹 쥐기 / 엄지-검지 집기
@@ -15,7 +15,7 @@ import { View } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const state = { ready: false, mode: null, paused: false, mirror: true, tower: 0, ended: false, simT: 0, ticks: 0 };
+const state = { ready: false, mode: null, paused: false, mirror: true, tower: 0, score: ["TOWER", 0], ended: false, simT: 0, ticks: 0 };
 window.__robot = state;   // 자동 시험에서 읽음
 
 let arm, tele, mapper, view, tracker = null, trackerPromise = null, fake = null;
@@ -41,6 +41,8 @@ async function boot() {
   arm.reset(tele.solve());
   arm.resetBlocks();
   mapper = new HandMapper();
+  mapper.setGame(arm.game);
+  applyGame();
   applySens();
   applyAssist();
   applyGripMode();
@@ -57,6 +59,18 @@ function prepareTracker() {
     trackerPromise.catch(() => { trackerPromise = null; });
   }
   return trackerPromise;
+}
+
+// ---------------------------------------------------------------- 게임 종류 (골대 / 탑 쌓기)
+const hoop = () => arm && arm.game === "hoop";
+
+function applyGame() {
+  if (hoop()) {
+    $("scoreTop").textContent = "넣은 골";
+    $("scoreUnit").textContent = "개";
+    $("startSub").textContent = "앞카메라로 손을 인식해서 로봇팔을 움직여요. 블록을 집어서 농구 골대에 넣어 보세요.";
+    $("bFake").style.display = "none";               // 가짜 손 데모는 탑 쌓기용
+  }
 }
 
 // ---------------------------------------------------------------- 시작 버튼
@@ -111,12 +125,13 @@ function applySens() {
 }
 
 // ---------------------------------------------------------------- 맞추기 보조 (블록 자리, 탑 자리에 딱 맞춰 줌)
-let assistOn = true;
-try { if (localStorage.getItem("assist") === "0") assistOn = false; } catch (e) { /* 무시 */ }
+let assistOn = null;                          // null = config.py CV_ASSIST 그대로
+try { const a = localStorage.getItem("assist"); if (a !== null) assistOn = a === "1"; } catch (e) { /* 무시 */ }
 if (params.get("assist") !== null) assistOn = params.get("assist") !== "0";
 
 function applyAssist() {
-  if (mapper) mapper.assist = assistOn && C.CV_ASSIST;
+  if (assistOn === null) assistOn = !!C.CV_ASSIST;
+  if (mapper) mapper.assist = assistOn;
   $("bAssist").textContent = assistOn ? "보조 켜짐" : "보조 꺼짐";
   $("bAssist").classList.toggle("off", !assistOn);
 }
@@ -212,7 +227,12 @@ function controlTick() {
   arm.step();
   state.simT += dt;
   state.ticks += 1;
-  if (state.ticks % 10 === 0) state.tower = arm.towerHeight();
+  if (state.ticks % 10 === 0) updateScore();
+}
+
+function updateScore() {
+  state.score = arm.score();
+  state.tower = state.score[1];
 }
 
 let drawFps = 0;
@@ -256,7 +276,7 @@ function frame(nowMs) {
 function finishFake() {
   if (state.ended) return;
   state.ended = true;
-  state.tower = arm.towerHeight();
+  updateScore();
   $("resultText").textContent = "가짜 손 데모 끝";
   $("resultN").textContent = `탑 ${state.tower}층`;
   $("result").style.display = "block";
@@ -295,7 +315,7 @@ function drawHud() {
   put("sPose", `회전 ${sgn >= 0 ? "+" : ""}${sgn.toFixed(0)}° · 거리 ${(r * 100).toFixed(1)} · 높이 ${(z * 100).toFixed(1)}cm`, "dim");
   if (!tele.ok) put("sArm", `팔: 한계 (${REASON[tele.reason] || tele.reason})`, "red");
   else if (mapper.edge) put("sArm", "팔: 가장자리 (더 못 가요)", "yellow");
-  else if (mapper.locked !== null) put("sArm", mapper.locked === mapper.slots.length - 1 ? "팔: 탑 위에 딱 맞춤" : "팔: 블록 자리에 딱 맞춤", "green");
+  else if (mapper.locked !== null) put("sArm", !hoop() && mapper.locked === mapper.slots.length - 1 ? "팔: 탑 위에 딱 맞춤" : "팔: 블록 자리에 딱 맞춤", "green");
   else put("sArm", "팔: 정상", "green");
 
   put("towerN", String(state.tower), "");
@@ -333,7 +353,9 @@ function barPct(r) {
 
 function buildReachBar() {
   const track = $("reachTrack");
-  for (const [r, name] of [[C.TRAY_R, "블록"], [C.TOWER_R, "탑"]]) {
+  const marks = hoop() ? [[C.TRAY_R, "블록"], [C.HOOP_R - C.HOOP_RIM_D / 2, "림"]]    // 림 = 림 앞쪽 끝
+    : [[C.TRAY_R, "블록"], [C.TOWER_R, "탑"]];
+  for (const [r, name] of marks) {
     const m = document.createElement("div");
     m.className = "mark";
     m.style.top = `${barPct(r)}%`;
@@ -371,6 +393,12 @@ function drawCam() {
   g.lineWidth = (out ? 3 : 2) * s;
   g.setLineDash([6 * s, 5 * s]);
   g.strokeRect(C.CV_U_RANGE[0] * w, C.CV_V_RANGE[0] * h, (C.CV_U_RANGE[1] - C.CV_U_RANGE[0]) * w, (C.CV_V_RANGE[1] - C.CV_V_RANGE[0]) * h);
+  // 무릎 선: 이 선 위쪽에서는 손을 조금만 올려도 높이 빨리 올라감 (CV_Z_KNEE)
+  const kv = C.CV_Z_KNEE[0] * h;
+  g.strokeStyle = "rgba(255,255,255,0.35)";
+  g.lineWidth = 1.5 * s;
+  g.setLineDash([3 * s, 6 * s]);
+  g.beginPath(); g.moveTo(C.CV_U_RANGE[0] * w, kv); g.lineTo(C.CV_U_RANGE[1] * w, kv); g.stroke();
   g.setLineDash([]);
   const obs = lastObs;
   if (!obs) return;
@@ -409,7 +437,7 @@ const actions = {
     sizeCam();
   },
   home: () => { state.paused = true; mapper.home(); },
-  blocks: () => { arm.resetBlocks(); state.tower = arm.towerHeight(); },
+  blocks: () => { arm.resetBlocks(); updateScore(); },
 };
 $("bCalib").onclick = () => actions.calib();
 $("bPause").onclick = () => actions.pause();
@@ -443,7 +471,7 @@ $("three").addEventListener("dblclick", () => view && view.home());   // 두 번
 
 boot().then(() => {
   const fakeN = parseInt(params.get("fake") || "", 10);
-  if (fakeN >= 1 && fakeN <= 5) { startFake(fakeN); return; }
+  if (fakeN >= 1 && fakeN <= 5 && !hoop()) { startFake(fakeN); return; }
   $("bCamera").disabled = $("bFake").disabled = false;
   setMsg("준비 완료");
   prepareTracker().then(() => setMsg("준비 완료 · 손 인식 모델도 받았어요"), () => {});

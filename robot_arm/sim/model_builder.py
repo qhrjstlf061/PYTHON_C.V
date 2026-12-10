@@ -16,17 +16,54 @@ def _yaw_quat(yaw):
     return f"{math.cos(yaw / 2):.6f} 0 0 {math.sin(yaw / 2):.6f}"
 
 
-def tray_positions():
-    return [(C.TRAY_R * math.cos(math.radians(a)), C.TRAY_R * math.sin(math.radians(a)))
-            for a in C.TRAY_YAWS_DEG]
+def tray_positions(game="stack"):
+    """블록이 처음 놓이는 자리 (x, y). 골대 모드는 골대 밑을 피한 자리."""
+    yaws = C.HOOP_BLOCK_YAWS_DEG if game == "hoop" else C.TRAY_YAWS_DEG
+    return [(C.TRAY_R * math.cos(math.radians(a)), C.TRAY_R * math.sin(math.radians(a))) for a in yaws]
 
 
-def block_start(i):
-    x, y = tray_positions()[i]
+def block_start(i, game="stack"):
+    x, y = tray_positions(game)[i]
     return (x, y, C.PAD_HEIGHT + C.BLOCK / 2), math.atan2(y, x)
 
 
-def build_xml():
+def hoop_xml():
+    """농구 골대: 림(캡슐 16개를 원으로), 받침, 백보드(반투명), 양옆 기둥. 모두 블록, 팔과 부딪힘."""
+    yaw = math.radians(C.HOOP_YAW_DEG)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+
+    def w(lx, ly):                               # 골대 방향 좌표 (lx: 로봇에서 멀어지는 쪽) -> 세계 좌표
+        return lx * cy - ly * sy, lx * sy + ly * cy
+
+    t = C.HOOP_TUBE
+    rc = C.HOOP_RIM_D / 2 + t                    # 림 파이프 중심의 반지름
+    zr = C.HOOP_RIM_Z - t
+    out = []
+    n = 16
+    for i in range(n):
+        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        x0, y0 = w(C.HOOP_R + rc * math.cos(a0), rc * math.sin(a0))
+        x1, y1 = w(C.HOOP_R + rc * math.cos(a1), rc * math.sin(a1))
+        out.append(f'<geom name="rim{i}" type="capsule" fromto="{x0:.5f} {y0:.5f} {zr:.5f} {x1:.5f} {y1:.5f} {zr:.5f}" '
+                   f'size="{t}" rgba="0.95 0.45 0.1 1"/>')
+    q = _yaw_quat(yaw)
+    back = C.HOOP_R + rc + t                     # 림 뒤쪽 끝
+    xb = back + 0.04                             # 백보드 (림에서 4cm 뒤)
+    bx, by = w((back + xb) / 2, 0)
+    out.append(f'<geom name="hoop_bracket" type="box" pos="{bx:.5f} {by:.5f} {zr:.5f}" size="0.022 0.03 0.008" '
+               f'quat="{q}" rgba="0.95 0.45 0.1 1"/>')
+    top = C.HOOP_RIM_Z + 0.25
+    px, py = w(xb, 0)
+    out.append(f'<geom name="hoop_board" type="box" pos="{px:.5f} {py:.5f} {(C.HOOP_RIM_Z - 0.05 + top) / 2:.5f}" '
+               f'size="0.004 0.225 {(top - C.HOOP_RIM_Z + 0.05) / 2:.5f}" quat="{q}" rgba="0.85 0.9 0.95 0.35"/>')
+    for side in (1, -1):
+        x, y = w(xb + 0.015, side * 0.235)
+        out.append(f'<geom name="hoop_post{"lr"[side < 0]}" type="box" pos="{x:.5f} {y:.5f} {top / 2:.5f}" '
+                   f'size="0.01 0.01 {top / 2:.5f}" quat="{q}" rgba="0.75 0.76 0.78 1"/>')
+    return "\n    ".join(out)
+
+
+def build_xml(game="stack"):
     lim = {n: [math.radians(v) for v in C.SERVOS[n]["limit_deg"]] for n in C.JOINT_NAMES[:5]}
     hb = C.BLOCK / 2
     hand_grip = C.L3 - C.WRIST_TO_ROLL        # hand 좌표계에서 잡는 지점
@@ -47,7 +84,7 @@ def build_xml():
     blocks = []
     colors = ["0.95 0.35 0.3 1", "0.3 0.7 0.95 1", "0.35 0.85 0.45 1", "0.95 0.8 0.3 1"]
     for i in range(C.N_BLOCKS):
-        (x, y, z), yaw = block_start(i)
+        (x, y, z), yaw = block_start(i, game)
         blocks.append(f"""
     <body name="block{i}" pos="{x} {y} {z}" quat="{_yaw_quat(yaw)}">
       <freejoint name="block{i}"/>
@@ -60,12 +97,18 @@ def build_xml():
     if C.PAD_HEIGHT > 0:
         ph = C.PAD_HEIGHT / 2
         # 트레이 받침대: 블록 호를 덮는 상자 여러 개
-        tray = tray_positions()
+        tray = tray_positions(game)
         pads = f"""
 """ + "".join(
             f'\n    <geom name="tray_pad{i}" type="box" pos="{x} {y} {ph}" size="0.035 0.035 {ph}" '
             f'quat="{_yaw_quat(math.atan2(y, x))}" rgba="0.6 0.5 0.4 1"/>' for i, (x, y) in enumerate(tray)) + f"""
     <geom name="tower_pad" type="box" pos="{tx} {ty} {ph}" size="0.04 0.04 {ph}" quat="{_yaw_quat(tyaw)}" rgba="0.6 0.5 0.4 1"/>"""
+
+    if game == "hoop":
+        scene = hoop_xml()
+    else:
+        scene = (f'<geom name="tower_mark" class="visual" type="box" pos="{tx} {ty} {C.PAD_HEIGHT + 0.0006}" '
+                 f'size="{hb + 0.002} {hb + 0.002} 0.0005" quat="{_yaw_quat(tyaw)}" rgba="0.9 0.2 0.2 0.5"/>')
 
     def servo(name, pos, size, mass):
         return (f'<geom name="{name}" type="box" pos="{pos}" size="{size}" mass="{mass}" '
@@ -110,8 +153,7 @@ def build_xml():
           size="{C.PLATE_LEN / 2} {C.PLATE_WIDTH / 2} {C.PLATE_THICK / 2}" rgba="0.12 0.12 0.14 1"/>
     <geom name="pedestal" class="visual" type="box" pos="0 0 {(C.H0 - 0.02) / 2}"
           size="0.032 0.028 {(C.H0 - 0.02) / 2}" rgba="0.15 0.15 0.18 1"/>
-    <geom name="tower_mark" class="visual" type="box" pos="{tx} {ty} {C.PAD_HEIGHT + 0.0006}"
-          size="{hb + 0.002} {hb + 0.002} 0.0005" quat="{_yaw_quat(tyaw)}" rgba="0.9 0.2 0.2 0.5"/>
+    {scene}
     {pads}
 
     <body name="base" pos="0 0 0">
@@ -182,4 +224,4 @@ def build_xml():
 
 
 if __name__ == "__main__":
-    print(build_xml()[0])
+    print(build_xml(C.GAME)[0])

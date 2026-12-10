@@ -75,7 +75,8 @@ def draw_panel(state):
         text, ok = state["robot"]
         line(f"ROBOT: {text}", (120, 230, 120) if ok else (80, 80, 255), 0.6, 34)
     else:
-        line(f"TOWER: {state['tower']} layers", (255, 200, 120), 0.75, 34)
+        name, n = state["score"]
+        line(f"GOALS: {n}" if name == "HOOP" else f"TOWER: {n} layers", (255, 200, 120), 0.75, 34)
     for h in ("W/S A/D R/F move   Space grip   V gripper dir",
               "Tab joint mode   1-6 select   [ ] step",
               "H home   B reset blocks   Q quit"):
@@ -87,20 +88,22 @@ def main():
     ap = argparse.ArgumentParser(description="키보드로 로봇팔 조종")
     ap.add_argument("--real", nargs="?", const="auto", default=None, metavar="PORT",
                     help="실제 로봇으로 (포트를 안 쓰면 아두이노를 자동으로 찾음, 예: --real COM5)")
+    ap.add_argument("--game", choices=["hoop", "stack"], default=C.GAME,
+                    help=f"hoop 골대에 넣기 / stack 탑 쌓기 (기본 {C.GAME})")
     args = ap.parse_args()
     if args.real is None:
-        arm = SimArm()
+        arm = SimArm(game=args.game)
     else:
         from sim.real_arm import RealArm
-        arm = RealArm(None if args.real == "auto" else args.real)
+        arm = RealArm(None if args.real == "auto" else args.real, game=args.game)
     try:
-        _run(arm)
+        _run(arm, args.game)
     finally:
         if hasattr(arm, "close"):
             arm.close()
 
 
-def _run(arm):
+def _run(arm, game="stack"):
     tele = Teleop()
     arm.reset(tele.solve())
     arm.reset_blocks()
@@ -112,8 +115,12 @@ def _run(arm):
 
     cv2.namedWindow("control", cv2.WINDOW_AUTOSIZE)
     with mujoco.viewer.launch_passive(arm.model, arm.data) as v:
-        v.cam.lookat[:] = (0.08, 0.0, 0.08)
-        v.cam.distance, v.cam.azimuth, v.cam.elevation = 0.8, 200, -28
+        if game == "hoop":
+            v.cam.lookat[:] = (0.15, 0.0, 0.14)
+            v.cam.distance, v.cam.azimuth, v.cam.elevation = 0.95, 200, -25
+        else:
+            v.cam.lookat[:] = (0.08, 0.0, 0.08)
+            v.cam.distance, v.cam.azimuth, v.cam.elevation = 0.8, 200, -28
         next_t = time.perf_counter()
         while v.is_running():
             key = cv2.waitKey(1) & 0xFF
@@ -173,7 +180,7 @@ def _run(arm):
 
             cv2.imshow("control", draw_panel(dict(
                 joint_mode=joint_mode, step=STEPS[step_i], tele=tele.status(), us=us,
-                q=q_show, sel=sel, tower=arm.tower_height(),
+                q=q_show, sel=sel, score=arm.score(),
                 robot=arm.status() if hasattr(arm, "status") else None)))
 
             next_t += DT_CTRL

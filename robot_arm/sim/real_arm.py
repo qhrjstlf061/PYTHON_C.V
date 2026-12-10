@@ -184,8 +184,8 @@ def _expected_cfg():
 
 
 class RealArm:
-    def __init__(self, port=None, start_us=None):
-        self.twin = SimArm(start_us)
+    def __init__(self, port=None, start_us=None, game="stack"):
+        self.twin = SimArm(start_us, game=game)
         self.model, self.data = self.twin.model, self.twin.data
         self.home_us = list(self.twin.cmd)
         self.cmd = list(self.home_us)
@@ -249,6 +249,9 @@ class RealArm:
 
     def tower_height(self):
         return None             # 실제 블록은 알 수 없음
+
+    def score(self):
+        return None             # 실제 골은 알 수 없음
 
     def status(self):
         """(HUD 글자, 정상인지)."""

@@ -39,6 +39,12 @@ export function fk(q) {
   return { p: [r * Math.cos(yaw), r * Math.sin(yaw), z], phi: Math.PI / 2 - g };
 }
 
+// 수평 모드에서 잡는 지점 높이 z일 때의 그리퍼 방향: TILT_FROM_Z까지는 수평, 그 위로는 조금씩 위로 듦
+export function carryPhi(z) {
+  const d = (z - C.TILT_FROM_Z) * 100 * C.TILT_DEG_PER_CM;
+  return rad(Math.min(C.TILT_MAX_DEG, Math.max(0, d)));
+}
+
 // 잡는 지점 (x, y, z)에 그리퍼 방향 phi로 가기 위한 관절 각도. 못 가면 가장 가까운 자세와 ok=false
 export function ik(x, y, z, phi = HORIZONTAL, qPrev = null) {
   const r = Math.hypot(x, y);
@@ -106,7 +112,10 @@ export function radPerUs(name) {
 
 export function usLimits(name) {
   const s = C.SERVOS[name];
-  if (name === "gripper") return [Math.min(s.open_us, s.close_us), Math.max(s.open_us, s.close_us)];
+  if (name === "gripper") {
+    if (s.us_range) return s.us_range.slice();
+    return [Math.min(s.open_us, s.close_us), Math.max(s.open_us, s.close_us)];
+  }
   const a = angleToUs(name, rad(s.limit_deg[0]), false);
   const b = angleToUs(name, rad(s.limit_deg[1]), false);
   return [Math.max(C.US_MIN, Math.min(a, b)), Math.min(C.US_MAX, Math.max(a, b))];
@@ -144,6 +153,9 @@ export function jointsToUs(q5, grip) {
 }
 
 // ---------------------------------------------------------------- 동작 다듬기 (아두이노 펌웨어)
+// 아두이노는 float, 여기는 double이라 "딱 경계"인 값에서 서로 다른 쪽으로 갈 수 있어 경계에 여유를 줌
+const TIE_EPS = 1e-3;
+
 class AxisShaper {
   constructor(startUs) {
     this.pos = startUs;
@@ -155,7 +167,7 @@ class AxisShaper {
 
   update(target, dt) {
     const err = target - this.pos;
-    if (Math.abs(err) <= this.snap && Math.abs(this.vel) <= this.maxAcc * dt) {
+    if (Math.abs(err) <= this.snap + TIE_EPS && Math.abs(this.vel) <= this.maxAcc * dt + TIE_EPS) {
       this.pos = target;
       this.vel = 0;
       return this.pos;
@@ -165,7 +177,7 @@ class AxisShaper {
     const dv = this.maxAcc * dt;
     this.vel = clamp(vDes, this.vel - dv, this.vel + dv);
     let step = this.vel * dt;
-    if (Math.abs(step) > Math.abs(err)) {                              // 목표를 넘어가지 않게
+    if (Math.abs(step) >= Math.abs(err) - TIE_EPS) {                   // 목표를 넘어가지 않게
       step = err;
       this.vel = 0;
     }
@@ -222,7 +234,7 @@ export class Teleop {
     this.target = C.HOME_TARGET.slice();
     this.phi = HORIZONTAL;
     this.grip = 0;
-    this.q = ik(...this.target, this.phi).q;
+    this.q = ik(...this.target, this.gripPhi()).q;
     this.ok = true;
     this.reason = "";
   }
@@ -231,8 +243,13 @@ export class Teleop {
     this.target = [x, y, Math.max(z, C.MIN_GRIP_Z)];
   }
 
+  // 지금 목표에서 쓸 그리퍼 방향 (수평 모드는 높은 곳에서 살짝 들림)
+  gripPhi() {
+    return this.phi === HORIZONTAL ? carryPhi(this.target[2]) : this.phi;
+  }
+
   solve() {
-    const res = ik(...this.target, this.phi, this.q);
+    const res = ik(...this.target, this.gripPhi(), this.q);
     this.q = res.q; this.ok = res.ok; this.reason = res.reason;
     if (!res.ok) {
       const p = fk(this.q).p;
@@ -270,7 +287,8 @@ export class Workspace {
   }
 
   ok(r, z) {
-    return z >= C.MIN_GRIP_Z - 1e-9 && ik(r, 0, z, this.phi).ok;
+    const phi = this.phi === HORIZONTAL ? carryPhi(z) : this.phi;
+    return z >= C.MIN_GRIP_Z - 1e-9 && ik(r, 0, z, phi).ok;
   }
 
   // (r, z) -> 갈 수 있는 가장 가까운 [r, z, 바뀌었는지]

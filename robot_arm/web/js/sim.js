@@ -25,6 +25,8 @@ export class SimArm {
     this.gripSite = id("site", "grip_center");
     this.blockIds = [];
     for (let i = 0; i < C.N_BLOCKS; i++) this.blockIds.push(id("body", `block${i}`));
+    this.game = C.GAME;            // "hoop" 골대에 넣기 / "stack" 탑 쌓기 (robot.xml도 이 장면으로 내보냄)
+    this.goals = 0;
     const start = [...C.JOINT_NAMES.slice(0, 5).map((n) => C.SERVOS[n].center_us), gripToUs(0)];
     this.reset(start);
   }
@@ -40,6 +42,7 @@ export class SimArm {
     this.servos = C.JOINT_NAMES.map((n, i) => new ServoSim(n, startUs[i]));
     this.apply(this.servos.map((s) => s.out));
     mj.mj_forward(m, d);
+    this.above = this.blockPositions().map((p) => p[2] > C.HOOP_RIM_Z);
   }
 
   resetBlocks() {
@@ -54,6 +57,8 @@ export class SimArm {
       for (let k = 0; k < 6; k++) qvel[v + k] = 0;
     });
     mj.mj_forward(m, d);
+    this.goals = 0;
+    this.above = this.blockPositions().map((p) => p[2] > C.HOOP_RIM_Z);
   }
 
   // 아두이노로 패킷을 보내는 것과 같은 역할
@@ -76,7 +81,27 @@ export class SimArm {
     const outs = this.servos.map((s, i) => s.update(shaped[i], dt)); // 서보
     this.apply(outs);
     for (let k = 0; k < this.substeps; k++) this.mj.mj_step(this.model, this.data);
+    if (this.game === "hoop") this.countGoals();
     return shaped;
+  }
+
+  // 블록 중심이 림 높이를 위에서 아래로, 림 안쪽에서 지나가면 골 (그리퍼에 쥔 채로는 안 셈)
+  countGoals() {
+    const [hx, hy] = C.HOOP_XY;
+    const g = this.gripPoint();
+    const holding = this.servos[5].out > 0.5;
+    this.blockPositions().forEach((p, i) => {
+      const above = p[2] > C.HOOP_RIM_Z;
+      if (this.above[i] && !above && Math.hypot(p[0] - hx, p[1] - hy) < C.HOOP_RIM_D / 2) {
+        if (!(holding && Math.hypot(p[0] - g[0], p[1] - g[1], p[2] - g[2]) < C.BLOCK * 0.75)) this.goals += 1;
+      }
+      this.above[i] = above;
+    });
+  }
+
+  // [이름, 수]: 골대 모드는 넣은 골 수, 쌓기 모드는 탑 층수
+  score() {
+    return this.game === "hoop" ? ["HOOP", this.goals] : ["TOWER", this.towerHeight()];
   }
 
   blockPositions() {

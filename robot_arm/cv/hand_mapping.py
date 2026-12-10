@@ -39,8 +39,10 @@ from cv.filters import OneEuro
 EDGE_M = 0.005
 
 
-def assist_slots():
-    """맞추기 보조 자리 (회전, 거리): 블록 트레이 자리들과 탑 자리."""
+def assist_slots(game="stack"):
+    """맞추기 보조 자리 (회전, 거리): 블록 트레이 자리들과 탑 자리. 골대 모드는 블록 자리만."""
+    if game == "hoop":
+        return [(math.radians(y), C.TRAY_R) for y in C.HOOP_BLOCK_YAWS_DEG]
     slots = [(math.radians(y), C.TRAY_R) for y in C.TRAY_YAWS_DEG]
     slots.append((math.radians(C.TOWER_YAW_DEG), C.TOWER_R))
     return slots
@@ -132,6 +134,7 @@ class HandMapper:
         self._peak = 0.0                          # 최근 가장 빨랐던 손 목표 속도 (멈추는 중인지 알려고)
         self._still = list(self.cur)              # 멈춤 구간을 적용한 목표
         self.assist = C.CV_ASSIST                 # 맞추기 보조 켜짐
+        self.game = "stack"                       # "stack" 탑 쌓기 / "hoop" 골대 (보조 자리, 화면 표시)
         self.slots = assist_slots()
         self.slot_kind = "board"                  # "board" 판 위 고정 자리 / "top" 위 카메라가 찾은 블록
         self.speed = C.CV_SPEED                   # 따라가는 속도 배율 ([ / ] 키)
@@ -142,6 +145,11 @@ class HandMapper:
         self.size0 = None
         self._calib = []
         self._size_off = 0.0
+
+    def set_game(self, game):
+        self.game = game
+        if self.slot_kind == "board":
+            self.slots = assist_slots(game)
 
     def change_speed(self, d):
         """속도 배율을 한 단계 바꿈 (d = +1 빠르게, -1 느리게)."""

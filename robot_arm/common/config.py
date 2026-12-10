@@ -51,6 +51,19 @@ N_BLOCKS = len(TRAY_YAWS_DEG)
 TOWER_XY = (TOWER_R * math.cos(math.radians(TOWER_YAW_DEG)),
             TOWER_R * math.sin(math.radians(TOWER_YAW_DEG)))
 
+# 농구 골대 (게임: 블록을 골대에 넣기). 시뮬 화면의 골대와 골 세기에 씀 -> 실제 골대를 재서 고치세요
+#   sim/hoop_test.py 결과 (림 지름 22cm): 림 앞쪽 끝(HOOP_R - HOOP_RIM_D/2)이 베이스 축에서 약 20cm 안,
+#   림 높이 26cm까지 넣을 수 있음 (27cm부터는 31cm로 들어도 그리퍼 몸통이 림에 걸림)
+GAME = "hoop"                # "hoop" 골대에 넣기 / "stack" 탑 쌓기 (시뮬 화면과 점수. 실행할 때 --game으로 바꿈)
+HOOP_R = 0.28                # 베이스 축 -> 림 중심 (사진 추정값)
+HOOP_YAW_DEG = 0             # 림 방향 (0 = 로봇 정면, +는 왼쪽)
+HOOP_RIM_Z = 0.25            # 바닥 -> 림 윗면
+HOOP_RIM_D = 0.22            # 림 안쪽 지름
+HOOP_TUBE = 0.008            # 림 파이프 반지름
+HOOP_BLOCK_YAWS_DEG = (90, 75, 60, 45, -45, -60, -75)   # 골대 모드 시뮬의 블록 자리 (TRAY_R 거리, 골대 밑을 피함)
+HOOP_XY = (HOOP_R * math.cos(math.radians(HOOP_YAW_DEG)),
+           HOOP_R * math.sin(math.radians(HOOP_YAW_DEG)))
+
 # ---------------------------------------------------------------------------
 # 서보 설정
 #   speed      : 무부하 속도 (rad/s), 5V 기준 대략값

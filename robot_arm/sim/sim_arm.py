@@ -62,8 +62,9 @@ class ServoSim:
 
 
 class SimArm:
-    def __init__(self, start_us=None):
-        xml, self.close_max = model_builder.build_xml()
+    def __init__(self, start_us=None, game="stack"):
+        self.game = game                          # "stack" 탑 쌓기 / "hoop" 골대에 넣기 (장면과 점수)
+        xml, self.close_max = model_builder.build_xml(game)
         self.model = mujoco.MjModel.from_xml_string(xml)
         self.data = mujoco.MjData(self.model)
         self.substeps = max(1, int(round(DT_CTRL / self.model.opt.timestep)))
@@ -78,6 +79,7 @@ class SimArm:
 
         if start_us is None:
             start_us = [C.SERVOS[n]["center_us"] for n in C.JOINT_NAMES[:5]] + [S.grip_to_us(0.0)]
+        self.goals = 0
         self.reset(start_us)
 
     def reset(self, start_us):
@@ -90,16 +92,19 @@ class SimArm:
         self.servos = [ServoSim(n, u) for n, u in zip(C.JOINT_NAMES, start_us)]
         self._apply([s.out for s in self.servos])
         mujoco.mj_forward(self.model, self.data)
+        self._above = [p[2] > C.HOOP_RIM_Z for p in self.block_positions()]
 
     def reset_blocks(self):
         for i, bid in enumerate(self.block_ids):
-            (x, y, z), yaw = model_builder.block_start(i)
+            (x, y, z), yaw = model_builder.block_start(i, self.game)
             adr = self.model.jnt_qposadr[self.model.body_jntadr[bid]]
             self.data.qpos[adr:adr + 3] = (x, y, z)
             self.data.qpos[adr + 3:adr + 7] = (math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
             vadr = self.model.jnt_dofadr[self.model.body_jntadr[bid]]
             self.data.qvel[vadr:vadr + 6] = 0
         mujoco.mj_forward(self.model, self.data)
+        self.goals = 0
+        self._above = [p[2] > C.HOOP_RIM_Z for p in self.block_positions()]
 
     # ----- 아두이노로 패킷을 보내는 것과 같은 역할 -----
     def send_us(self, us6):
@@ -121,7 +126,21 @@ class SimArm:
         self._apply(outs)
         for _ in range(self.substeps):
             mujoco.mj_step(self.model, self.data)
+        if self.game == "hoop":
+            self._count_goals()
         return shaped
+
+    def _count_goals(self):
+        """블록 중심이 림 높이를 위에서 아래로, 림 안쪽에서 지나가면 골 (그리퍼에 쥔 채로는 안 셈)."""
+        hx, hy = C.HOOP_XY
+        gp = self.grip_point()
+        holding = self.servos[5].out > 0.5
+        for i, p in enumerate(self.block_positions()):
+            above = p[2] > C.HOOP_RIM_Z
+            if self._above[i] and not above and math.hypot(p[0] - hx, p[1] - hy) < C.HOOP_RIM_D / 2:
+                if not (holding and np.linalg.norm(p - gp) < C.BLOCK * 0.75):
+                    self.goals += 1
+            self._above[i] = above
 
     # ----- 상태 읽기 -----
     def floor_hits(self):
@@ -141,6 +160,12 @@ class SimArm:
 
     def block_positions(self):
         return [np.array(self.data.xpos[b]) for b in self.block_ids]
+
+    def score(self):
+        """(이름, 수): 골대 모드는 넣은 골 수, 쌓기 모드는 탑 층수."""
+        if self.game == "hoop":
+            return "HOOP", self.goals
+        return "TOWER", self.tower_height()
 
     def tower_height(self):
         """탑 자리 위에 서 있는 블록 층수 (블록 중심이 탑 자리 근처이고 정지해 있는 것)."""

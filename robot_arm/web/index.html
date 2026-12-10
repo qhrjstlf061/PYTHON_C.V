@@ -129,9 +129,9 @@
 </div>
 
 <div id="tower" class="card">
-  <div class="lbl">탑 높이</div>
+  <div class="lbl" id="scoreTop">탑 높이</div>
   <b id="towerN">0</b>
-  <div class="lbl">층</div>
+  <div class="lbl" id="scoreUnit">층</div>
   <div id="fps"></div>
 </div>
 
@@ -139,7 +139,7 @@
   <div class="title">뻗는 거리</div>
   <span class="end" style="top:1.714rem">멀리</span>
   <span class="end" style="bottom:4.65rem">가까이</span>
-  <button class="sens" id="bAssist" style="bottom:2.4rem" title="맞추기 보조: 블록 자리나 탑 가까이 가면 그리퍼를 한가운데에 딱 맞춰 줌">보조 켜짐</button>
+  <button class="sens" id="bAssist" style="bottom:2.4rem" title="맞추기 보조: 블록 자리나 탑 가까이 가면 그리퍼를 한가운데에 딱 맞춰 줌">보조 꺼짐</button>
   <button class="sens" id="bSens" title="거리 감도: 손을 조금만 내밀어도 멀리 뻗게">감도 높게</button>
   <div class="track" id="reachTrack">
     <div class="band" id="reachBand"></div>
@@ -168,7 +168,7 @@
 <div id="start">
   <div class="panel card">
     <h1>로봇팔 손 조종 시뮬레이션</h1>
-    <p class="sub">앞카메라로 손을 인식해서 로봇팔을 움직여요. 블록을 탑 자리(바닥의 표시)에 높이 쌓아 보세요.</p>
+    <p class="sub" id="startSub">앞카메라로 손을 인식해서 로봇팔을 움직여요. 블록을 탑 자리(바닥의 표시)에 높이 쌓아 보세요.</p>
     <ul>
       <li><b>손 좌우</b>로봇이 좌우로 돌아요</li>
       <li><b>손 위아래</b>그리퍼 높이</li>
